@@ -15,7 +15,7 @@ struct GxEyeSizeResult {
     char runtime[64];
 };
 namespace gx_eye_size {
-enum {MIN_SCALE=25,MAX_SCALE=200,MIN_SIDE=256,MAX_SIDE=4096,ALIGN=8};
+enum {MIN_SCALE=25,MAX_SCALE=200,MIN_SIDE=256,MAX_SIDE=8192,ALIGN=8};
 inline uint32_t clampScale(uint32_t s){return s<(uint32_t)MIN_SCALE?(uint32_t)MIN_SCALE:(s>(uint32_t)MAX_SCALE?(uint32_t)MAX_SCALE:s);}
 // AUTO uses the runtime recommendation, MANUAL a fixed size; NATIVE (window-sized eyes) is not chosen here.
 // The result keeps the base aspect, never exceeds the runtime maximum or MAX_SIDE, is at least MIN_SIDE on

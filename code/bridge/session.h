@@ -180,7 +180,7 @@ struct Session {
     bool steamVrInput=false;
 
     void initialize(ID3D11Device*d,uint32_t w,uint32_t h,const wchar_t*loader,PreopenedXr* ready=nullptr) {
-        demand(d&&w&&h&&w<=4096&&h<=4096&&!instance,"XR_INITIALIZE_INPUT");
+        demand(d&&w&&h&&w<=8192&&h<=8192&&!instance,"XR_INITIALIZE_INPUT");
         device=d;d->GetImmediateContext(&context);width=w;height=h;
         demand(!(d->GetCreationFlags()&D3D11_CREATE_DEVICE_SINGLETHREADED),"XR_SINGLETHREADED_DEVICE_UNSUPPORTED");
         health("initialize_before");
