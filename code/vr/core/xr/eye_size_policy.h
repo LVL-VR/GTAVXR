@@ -44,7 +44,7 @@ enum
     MIN_SCALE = 25,
     MAX_SCALE = 200,
     MIN_SIDE = 256,
-    MAX_SIDE = 4096,
+    MAX_SIDE = 8192,
     ALIGN = 8
 };
 inline uint32_t clampScale(uint32_t s)
