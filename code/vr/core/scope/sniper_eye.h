@@ -16,14 +16,14 @@ inline const char* settingLabel(unsigned setting, bool spanish)
     switch (setting)
     {
     case SCOPE_EYE_RIGHT:
-        return spanish ? "Ojo de la mira: Derecho" : "Scope Eye: Right";
+        return spanish ? "Ojo de la mira: Derecho" : "Scope eye: Right";
     case SCOPE_EYE_LEFT:
-        return spanish ? "Ojo de la mira: Izquierdo" : "Scope Eye: Left";
+        return spanish ? "Ojo de la mira: Izquierdo" : "Scope eye: Left";
     case SCOPE_EYE_AUTO:
-        return spanish ? "Ojo de la mira: Autom\xC3\xA1tico (m\xC3\xA1s cercano)"
-                       : "Scope Eye: Auto (Nearest)";
+        return spanish ? "Ojo de la mira: El m\303\241s cercano"
+                       : "Scope eye: The nearest";
     default:
-        return spanish ? "Ojo de la mira: Desconocido" : "Scope Eye: Unknown";
+        return spanish ? "Ojo de la mira: Desconocido" : "Scope eye: Unknown";
     }
 }
 
@@ -32,17 +32,17 @@ inline const char* settingHelp(unsigned setting, bool spanish)
     switch (setting)
     {
     case SCOPE_EYE_RIGHT:
-        return spanish ? "Mira en el ojo derecho mientras dure el apoyo."
-                       : "Scope view in the right eye while supported.";
+        return spanish ? "La ves con el ojo derecho mientras sujetas el arma con las dos manos."
+                       : "You see it with the right eye while both hands hold the weapon.";
     case SCOPE_EYE_LEFT:
-        return spanish ? "Mira en el ojo izquierdo mientras dure el apoyo."
-                       : "Scope view in the left eye while supported.";
+        return spanish ? "La ves con el ojo izquierdo mientras sujetas el arma con las dos manos."
+                       : "You see it with the left eye while both hands hold the weapon.";
     case SCOPE_EYE_AUTO:
-        return spanish ? "Al apoyar elige el ojo m\xC3\xA1s cercano; lo mantiene hasta soltar."
-                       : "Nearest eye when support starts; kept until release.";
+        return spanish ? "Elige el ojo m\303\241s cercano a la mira y lo mantiene hasta que sueltes."
+                       : "Chooses the eye nearest to the scope and keeps it until you let go.";
     default:
-        return spanish ? "Derecho, Izquierdo o Autom\xC3\xA1tico (m\xC3\xA1s cercano)."
-                       : "Right, Left or Auto (Nearest).";
+        return spanish ? "Derecho, izquierdo o el m\303\241s cercano."
+                       : "Right, left or the nearest.";
     }
 }
 

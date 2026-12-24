@@ -6,24 +6,24 @@ namespace gx_phone
 {
 struct Output
 {
-    bool owned, open, close, canNavigate;
+    bool owned, open, close, canNavigate, driving;
     float up, down, left, right, select, back;
     Output()
-        : owned(false), open(false), close(false), canNavigate(false), up(0), down(0), left(0), right(0),
+        : owned(false), open(false), close(false), canNavigate(false), driving(false), up(0), down(0), left(0), right(0),
           select(0), back(0)
     {
     }
 };
 class Ownership
 {
-    bool pending_, draining_, wasNative_, entryNeutral_;
+    bool pending_, draining_, wasNative_, entryNeutral_, drivingCall_;
     double requested_;
 
   public:
-    Ownership() : pending_(false), draining_(false), wasNative_(false), entryNeutral_(false), requested_(0) {}
+    Ownership() : pending_(false), draining_(false), wasNative_(false), entryNeutral_(false), drivingCall_(false), requested_(0) {}
     void reset()
     {
-        pending_ = draining_ = wasNative_ = entryNeutral_ = false;
+        pending_ = draining_ = wasNative_ = entryNeutral_ = drivingCall_ = false;
         requested_ = 0;
     }
     bool owned() const
@@ -31,7 +31,7 @@ class Ownership
         return pending_ || wasNative_ || draining_;
     }
     Output update(const GxInput& i, double seconds, bool eligible, bool nativeOpen, bool nativeStowing,
-                  bool menu, bool openRequest, unsigned openButton)
+                  bool menu, bool openRequest, unsigned openButton, bool drivingConversation = false, bool seated = false, bool driveApps = false)
     {
         Output o;
         const unsigned phoneButtons = GX_A | GX_B | GX_RCLICK | openButton;
@@ -50,6 +50,10 @@ class Ownership
             draining_ = true;
             entryNeutral_ = false;
         }
+        // Re-entry can skip the hidden frame. Re-arm navigation after
+        // neutral without yielding the right hand to driving or weapons.
+        if (draining_ && nativeOpen && !stowing && navigationNeutral && !menu)
+            draining_ = false;
         wasNative_ = nativeOpen && !stowing;
         if (wasNative_)
             pending_ = false;
@@ -58,7 +62,8 @@ class Ownership
             pending_ = false;
             draining_ = true;
         } // denied by native script, not frozen forever
-        if (draining_ && !nativeOpen && neutral)
+        const bool driveDrain = seated && drivingCall_ && (!nativeOpen || stowing);
+        if (draining_ && !nativeOpen && (neutral || (driveDrain && navigationNeutral)))
         {
             draining_ = false;
             entryNeutral_ = false;
@@ -75,7 +80,9 @@ class Ownership
             requested_ = seconds;
             entryNeutral_ = false;
         }
-        o.owned = owned() || o.open || stowing;
+        o.owned = owned() || o.open || stowing || drivingConversation;
+        o.driving = o.owned && !menu && seated && (drivingConversation || driveDrain || (driveApps && (pending_ || wasNative_ || stowing || draining_)));
+        drivingCall_ = o.driving;
         // Holding the prop with grip/trigger must NOT block all app buttons.
         // Full neutral is required only before restoring right gameplay input.
         if (wasNative_ && navigationNeutral && !draining_)
@@ -85,7 +92,7 @@ class Ownership
             o.canNavigate = true; // same accepted app-input decision, not a HUD guess
             // Native app holds/repeats/back-at-root implement navigation/lifecycle.
             const float x = i.stick[1][0], y = i.stick[1][1];
-            if (_finite(x) && _finite(y))
+            if ((!o.driving || (driveApps && !drivingConversation)) && _finite(x) && _finite(y))
             {
                 if (fabs(x) > fabs(y))
                 {
@@ -103,12 +110,13 @@ class Ownership
         }
         return o;
     }
-    static void filter(GxInput& input, bool owned, unsigned openButton = 0)
+    static void filter(GxInput& input, bool owned, unsigned openButton = 0, bool driving = false)
     {
         if (!owned)
             return;
         input.buttons &= ~(GX_A | GX_B | GX_RCLICK | openButton);
-        input.stick[1][0] = input.stick[1][1] = input.trigger[1] = input.grip[1] = 0;
+        input.stick[1][0] = input.stick[1][1] = input.grip[1] = 0;
+        if (!driving) input.trigger[1] = 0;
         // Left stick, trigger, grip and both tracking poses are untouched.
     }
 };

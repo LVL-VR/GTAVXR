@@ -38,7 +38,8 @@ public:
     bool mips() const { return mips_; }
     uint32_t width() const { return width_; }
     uint32_t height() const { return height_; }
-    void close() {
+    void close(gx_chain::Chain* owner=nullptr) {
+        if(owner)for(auto& i:image_)owner->forget115(i.texture.Get());
         targets_.clear(); for (auto& i : image_) { i.view.Reset(); i.texture.Reset(); }
         width_ = height_ = 0; format_ = DXGI_FORMAT_UNKNOWN; mips_ = false;
         depth_.Reset(); raster_.Reset(); sampler_.Reset(); constants_.Reset(); ps_.Reset(); vs_.Reset(); state_.Reset(); device_.Reset();
@@ -61,12 +62,13 @@ public:
     }
     // Private per-eye images in the colour family of the game's eye image, stored as sRGB so that
     // filtering and the mip chain work on linear light. Recreated only when the eye size changes.
-    void ensure(uint32_t w, uint32_t h, DXGI_FORMAT sourceFormat) {
+    void ensure(uint32_t w, uint32_t h, DXGI_FORMAT sourceFormat,gx_chain::Chain* owner=nullptr) {
         Need(ready() && w && h && w <= 8192 && h <= 8192, "theatre_extent");
         const gx_chain::Family family = gx_chain::FamilyOf(sourceFormat);
         Need(family == gx_chain::BGRA8 || family == gx_chain::RGBA8, "theatre_source_format");
         const DXGI_FORMAT format = family == gx_chain::BGRA8 ? DXGI_FORMAT_B8G8R8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
         if (image_[0].texture && image_[1].texture && width_ == w && height_ == h && format_ == format) return;
+        if(owner)for(auto& i:image_)owner->forget115(i.texture.Get());
         for (auto& i : image_) { i.view.Reset(); i.texture.Reset(); }
         targets_.clear(); width_ = height_ = 0;
         UINT support = 0;

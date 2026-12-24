@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -22,11 +22,12 @@ namespace GtavxrSuite {
         public UIElement Build(){
             var root=new StackPanel{Margin=new Thickness(28,22,28,28)};
             if(s.Recovery)root.Children.Add(RecoveryCard());
+            root.Children.Add(Guidance());
             root.Children.Add(Board());
             var p=s.Selected;
             if(EmbeddedRelease.Available&&!s.Demo){
                 bool update=new ReleaseMigration(s.Env).Pending||ReleaseMigration.HasPrevious(EmbeddedRelease.VersionId,s.Versions,s.Profiles);
-                var install=U.Btn(update?L.S("dist.upgrade"):L.S("dist.install"),"Primary",()=>shell.InstallEmbedded(p==null?null:p.id));
+                var install=U.Btn(update?L.S("dist.upgrade"):L.S("dist.install"),NextStep.For(s)=="install"||NextStep.For(s)=="update"?"Primary":"Btn",()=>shell.InstallEmbedded(p==null?null:p.id));
                 install.IsEnabled=s.GameFound&&!s.Busy&&!s.Recovery;
                 install.HorizontalAlignment=HorizontalAlignment.Left;
                 root.Children.Add(install);
@@ -40,6 +41,23 @@ namespace GtavxrSuite {
         }
         static Border Panel(UIElement child,double pad){
             return new Border{Child=child,Background=Theme.PanelBrush(),BorderBrush=Theme.RimBrush(),BorderThickness=new Thickness(1.5),CornerRadius=new CornerRadius(16),Padding=new Thickness(pad)};
+        }
+        UIElement Guidance(){
+            string next=NextStep.For(s);
+            var text=U.Text(L.S("guide."+next),14,Theme.Text);
+            var row=U.Col(6,U.Text(L.S("guide.title"),18,Theme.Text),text);
+            if(next!="busy"){
+                var button=U.Btn(L.S(next=="play"?"nav.play":next=="profile"?"new.create":next=="check"?"set.repair":next=="recover"?"rec.fix":next=="install"?"dist.install":next=="update"?"dist.upgrade":"nav.settings"),"Primary",()=>{
+                    if(next=="recover")shell.Recover();
+                    else if(next=="install"||next=="update")shell.InstallEmbedded(s.Selected==null?null:s.Selected.id);
+                    else if(next=="profile")shell.NewProfile();
+                    else if(next=="check")new SettingsView(s,shell).Repair();
+                    else if(next=="settings"){shell.Section="settings";shell.Refresh();}
+                    else shell.Play(s.Selected.id);
+                });
+                row.Children.Add(button);
+            }
+            var panel=Panel(row,14);panel.Margin=new Thickness(0,0,0,14);return panel;
         }
 
         // ---------- recovery ----------
@@ -270,6 +288,20 @@ namespace GtavxrSuite {
             }
             return new Border{Child=box,BorderBrush=Theme.B(blocks?Theme.Hazard:Theme.Line),BorderThickness=new Thickness(1.5),CornerRadius=new CornerRadius(10),Padding=new Thickness(16,12,16,14),Margin=new Thickness(0,0,0,14)};
         }
+        UIElement LeftOut(Profile p,SessionRecord last,Dictionary<string,string> reasons){
+            if(last==null)return null;
+            var box=new StackPanel();
+            var noCard=reasons.Where(row=>{var m=s.Mod(row.Key);return m==null&&p.mods.Contains(row.Key);}).Select(row=>L.Code(row.Value)).ToList();
+            if(noCard.Count>0){var t=U.Text(L.S("mods.last.missing")+"\n"+String.Join("\n",noCard),13,Theme.Hazard);t.TextWrapping=TextWrapping.Wrap;box.Children.Add(t);}
+            var skipped=last.version==p.version&&last.mods!=null&&last.content_skipped!=null&&p.mods.Any(id=>{var m=s.Mod(id);return m!=null&&m.kind=="content-source";})?last.content_skipped:new List<string>();
+            if(skipped.Count>0){
+                var t=U.Text(L.F("mods.last.files",skipped.Count),13,Theme.Mist);t.TextWrapping=TextWrapping.Wrap;box.Children.Add(t);
+                var files=new StackPanel();foreach(string f in skipped.Take(500)){var line=U.Text(Shown(f),12,Theme.Mist);line.FontFamily=Theme.Mono;files.Children.Add(line);}
+                box.Children.Add(new Expander{Header=U.Text(L.S("conf.files"),12,Theme.Mist),Content=new ScrollViewer{Content=files,MaxHeight=220,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},Margin=new Thickness(0,4,0,0)});
+            }
+            if(box.Children.Count==0)return null;
+            return new Border{Child=box,BorderBrush=Theme.B(Theme.Line),BorderThickness=new Thickness(1.5),CornerRadius=new CornerRadius(10),Padding=new Thickness(16,12,16,14),Margin=new Thickness(0,0,0,14)};
+        }
         // a content file is "archive|path inside it": shown as archive › path
         static string Shown(string what){return (what??"").Replace("|"," › ");}
         public static string PersonalizeMod;   // the mod whose Personalizar page is open in the Mods tab (null = the list)
@@ -284,6 +316,10 @@ namespace GtavxrSuite {
             library.Margin=new Thickness(0,0,0,10);list.Children.Add(library);
             // 2.4.4: what this profile's mods share and what the Suite does about it, before Play
             var conflicts=Conflicts(p,v);if(conflicts!=null)list.Children.Add(conflicts);
+            // why the last session left something out: beside each mod, and here what has no card
+            var last=s.Demo?null:s.Session.LastFor(p.id);
+            var reasons=last==null||last.omitted_reasons==null||last.version!=p.version?new Dictionary<string,string>():last.omitted_reasons;
+            var leftOut=LeftOut(p,last,reasons);if(leftOut!=null)list.Children.Add(leftOut);
             var cards=s.Mods.Where(m=>m.IsCard()).ToList();
             if(cards.Count==0)list.Children.Add(U.Text(L.S("mods.empty"),14,Theme.Mist));
             var onCats=new HashSet<string>(p.mods.Select(x=>s.Mod(x)).Where(x=>x!=null&&x.source!=null&&x.source.catalog!=null).Select(x=>x.source.catalog));
@@ -300,6 +336,11 @@ namespace GtavxrSuite {
                 var left=U.Col(2,U.Text(m.name,17,Theme.Text,true,FontWeights.SemiBold),U.Text(sub,13,Theme.Mist));
                 if(cat!=null&&cat.about!=null){var ab=U.Text(Content.ContentCatalog.T(cat.about,L.Lang),13,Theme.Mist);ab.TextWrapping=TextWrapping.Wrap;ab.Margin=new Thickness(0,4,24,0);left.Children.Add(ab);}
                 if(cat!=null&&cat.known_issue!=null){var ki=U.Row(8,U.Dot(Theme.Hazard,7),U.Text(Content.ContentCatalog.T(cat.known_issue,L.Lang),13,Theme.Hazard));ki.Margin=new Thickness(0,4,0,0);left.Children.Add(ki);}
+                string reason;
+                if(p.mods.Contains(m.id)&&reasons.TryGetValue(m.id,out reason)){
+                    string words=L.Code(reason),head=m.name+" · ";if(words.StartsWith(head,StringComparison.Ordinal))words=words.Substring(head.Length);
+                    var om=U.Text(L.F("mods.last.omitted",words),13,Theme.Hazard);om.TextWrapping=TextWrapping.Wrap;om.Margin=new Thickness(0,4,24,0);left.Children.Add(om);
+                }
                 if(needs!=null){var nd=U.Row(8,U.Dot(Theme.Hazard,7),U.Text(L.F(on?"mods.notused":"mods.requires",needs),13,Theme.Hazard));nd.Margin=new Thickness(0,4,0,0);left.Children.Add(nd);}
                 // why a script mod cannot be loaded yet (ScriptHookVDotNet 3, Enhanced-only files...)
                 string why=m.loadable||m.not_loadable_reason==null?null:L.S("mods.why."+m.not_loadable_reason);
@@ -365,19 +406,23 @@ namespace GtavxrSuite {
         string OwnVrFile(Profile p,VersionManifest v){
             var q=s.Lib.Profile(p.id);string f=s.Lib.VrSettingsFile(p.id);
             // a profile on the version's seed settings gets its own file first (the seed stays what it started from)
-            if(!q.has_vr_settings||!File.Exists(f)){if(v.vr_settings_seed!=null)new Blobs(s.Env).Materialize(v.vr_settings_seed,f);else File.WriteAllText(f,Importers.StartingVrSettings,new System.Text.UTF8Encoding(false));q.has_vr_settings=true;s.Lib.SaveProfile(q);}
+            if(!q.has_vr_settings||!File.Exists(f)){if(v.vr_settings_seed!=null)new Blobs(s.Env).Materialize(v.vr_settings_seed,f);else SafeFs.WriteText(f,Importers.StartingVrSettings);q.has_vr_settings=true;s.Lib.SaveProfile(q);}
             return f;
         }
         void SetVr(Profile p,VersionManifest v,string key,string value){
             string f=OwnVrFile(p,v);
-            File.WriteAllText(f,VrIni.Set(File.ReadAllText(f),key,value),new System.Text.UTF8Encoding(false));
+            SafeFs.WriteText(f,VrIni.Set(File.ReadAllText(f),key,value));
             s.Reload();
         }
         // 167-neural: the [Graphics] keys are written only here, when the player changes them (the VR menu's live changes stay).
         void SetGraphics(Profile p,VersionManifest v,GraphicsChoice c){
             string f=OwnVrFile(p,v);
-            File.WriteAllText(f,GtavxrSuite.Graphics.Write(File.ReadAllText(f),c),new System.Text.UTF8Encoding(false));
+            SafeFs.WriteText(f,GtavxrSuite.Graphics.Write(File.ReadAllText(f),c));
             s.Reload();
+            if(c.NeedsDlss()){
+                s.InvalidateDlss();
+                s.ShowDlss((models,checking)=>{if(!checking&&(!Dlss.Usable(models)||(c.neural&&!Dlss.NeuralUsable(models))))shell.Info(L.S("gfx.title"),L.S("gfx.unavailable.choice"));});
+            }
         }
         static GraphicsChoice With(GraphicsChoice g,string preset,string upscale,bool neural,int intensity){
             return new GraphicsChoice{preset=preset,upscale=upscale,neural=neural,intensity=intensity};
@@ -385,9 +430,28 @@ namespace GtavxrSuite {
 
         // "Graficos" (167-neural B5): DLSS Super Resolution and the neural pass of this profile, the player's DLSS files and OFXR.
         UIElement GraphicsBox(Profile p,VersionManifest v){
-            var g=GtavxrSuite.Graphics.Read(ProfileIni(p,v));
+            string effectiveIni=ProfileIni(p,v);
+            var g=GtavxrSuite.Graphics.Read(effectiveIni);
             var col=new StackPanel();
             col.Children.Add(U.Text(L.S("gfx.title"),17,Theme.Text,true,FontWeights.SemiBold));
+            col.Children.Add(U.Text(L.S("gfx.requirements"),13,Theme.Mist));
+            var last=U.Text(L.S("gfx.last.none"),12,Theme.Mist);last.TextWrapping=TextWrapping.Wrap;
+            col.Children.Add(U.Text(L.S("gfx.last"),14,Theme.Text,true,FontWeights.SemiBold));col.Children.Add(last);
+            string manifest=s.Runtime==null?null:s.Runtime.manifest;
+            System.Threading.Tasks.Task.Run(()=>ResolutionReport.Latest(s.Env,p,v,manifest,g,effectiveIni)).ContinueWith(task=>{
+                if(task.IsFaulted){var ignored=task.Exception;return;}
+                last.Dispatcher.BeginInvoke(new Action(()=>{
+                    if(task.IsFaulted||task.IsCanceled||task.Result==null)return;
+                    var r=task.Result;
+                    last.Text=L.F("gfx.last.values",r.Observed.ToLocalTime().ToString("g"),r.Session.version,
+                        r.Runtime,r.RecommendedWidth,r.RecommendedHeight,r.OutputWidth,r.OutputHeight,r.InternalWidth,r.InternalHeight,
+                        r.SR==0?"OFF":"ON",r.NR==0?"OFF":"ON",r.ReasonText());
+                    if(r.Transition!=0)last.Text+="\n"+L.S("gfx.last.transition");
+                    if(r.PreviousConfiguration)last.Text+="\n"+L.S("gfx.last.old");
+                }));
+            });
+            var chooseModels=U.Btn(L.S("set.choose.folder"),"Btn",()=>new SettingsView(s,shell).ChooseDlss());
+            chooseModels.IsEnabled=!s.Busy;col.Children.Add(chooseModels);
             var hint=U.Text(L.S("gfx.hint"),13,Theme.Mist);hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new Thickness(0,2,0,10);col.Children.Add(hint);
             var pr=new WrapPanel();
             foreach(string id in GtavxrSuite.Graphics.Presets){
@@ -413,6 +477,11 @@ namespace GtavxrSuite {
                 col.Children.Add(Row2(nl,sw));
             }
             if(g.neural)col.Children.Add(SliderRow(L.S("gfx.intensity"),0,100,5,g.intensity,"%",n=>SetGraphics(p,v,With(g,g.preset,g.upscale,g.neural,n))));
+            var shadows=new CheckBox{Style=(Style)Application.Current.Resources["Switch"],IsChecked=p.Option(SoftShadows.OptionKey,null)==SoftShadows.Soft,IsEnabled=!s.Busy};
+            shadows.Click+=(o,e)=>shell.SetShadows(p.id,shadows.IsChecked==true?SoftShadows.Soft:SoftShadows.Keep);
+            var shadowText=U.Col(2,U.Text(L.S("shadow.switch"),15,Theme.Text),U.Text(L.S("shadow.switch.hint"),12,Theme.Mist));
+            ((TextBlock)shadowText.Children[0]).TextWrapping=TextWrapping.Wrap;((TextBlock)shadowText.Children[1]).TextWrapping=TextWrapping.Wrap;
+            col.Children.Add(Row2(shadowText,shadows));
             // the player's DLSS files, as a Play would find them now
             if(g.NeedsDlss()){
                 var dot=U.Dot(Theme.Mist,6);
@@ -581,7 +650,7 @@ namespace GtavxrSuite {
             list.Children.Add(Option(U.Col(2,U.Text(p.has_vr_settings?L.S("f.vr.title"):L.S("f.vr.default"),17,Theme.Text,true,FontWeights.SemiBold),U.Text(L.S("vr.hint"),13,Theme.Mist)),null,false,null));
             var others=s.Profiles.Where(x=>x.id!=p.id&&x.has_vr_settings).ToList();
             var row=new WrapPanel();
-            foreach(var o in others){string from=o.id;var b=U.Btn(L.S("vr.copyfrom")+": "+o.name,"Btn",()=>{File.Copy(s.Lib.VrSettingsFile(from),s.Lib.VrSettingsFile(p.id),true);var q=s.Lib.Profile(p.id);q.has_vr_settings=true;s.Lib.SaveProfile(q);s.Reload();shell.Toast(L.S("ok"));});b.Margin=new Thickness(0,0,10,8);row.Children.Add(b);}
+            foreach(var o in others){string from=o.id;var b=U.Btn(L.S("vr.copyfrom")+": "+o.name,"Btn",()=>{SafeFs.CopyOver(s.Lib.VrSettingsFile(from),s.Lib.VrSettingsFile(p.id));var q=s.Lib.Profile(p.id);q.has_vr_settings=true;s.Lib.SaveProfile(q);s.Reload();shell.Toast(L.S("ok"));});b.Margin=new Thickness(0,0,10,8);row.Children.Add(b);}
             if(p.has_vr_settings){var r=U.Btn(L.S("vr.reset"),"Ghost",()=>shell.Confirm(L.S("vr.reset"),L.S("vr.reset")+"?",L.S("yes"),()=>{var q=s.Lib.Profile(p.id);File.Delete(s.Lib.VrSettingsFile(p.id));q.has_vr_settings=false;s.Lib.SaveProfile(q);s.Reload();},false));r.Margin=new Thickness(0,0,10,8);row.Children.Add(r);}
             list.Children.Add(row);
             var ver=s.Version(p.version);

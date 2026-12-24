@@ -93,7 +93,10 @@ class Wheel
             previous[h] = angle[h];
             sample[h] = true;
             // Native car wheel rotation = -normalized steering * maximum angle.
-            sum += start[h] - travel[h] / maxRadians;
+            const double requested = start[h] - travel[h] / maxRadians;
+            const double limited = gx_loco::clamp(requested, -1, 1);
+            if (requested != limited) travel[h] = (start[h] - limited) * maxRadians;
+            sum += limited;
             ++count;
         }
         if (!count)

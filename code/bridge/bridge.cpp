@@ -30,15 +30,18 @@ template<class F> int guarded(void*h,F f,bool allow_fault=false,const char*perfP
     int result=0;
     try{native_xr::demand(allow_fault||!b.xr.fault,"BRIDGE_FAULTED");f(b);}
     catch(const std::exception&e){
-        error_text=e.what();b.xr.last_error=error_text;
+        if(const auto*x=dynamic_cast<const native_xr::XrError*>(&e))(void)b.xr.frameResult116(x->result);
+        // A dropped connection ends this session, never the ones after it: F10 opens a new one once this is destroyed.
+        const bool lost=b.xr.connection_lost();
+        error_text=lost?std::string("XR_CONNECTION_LOST ")+e.what():e.what();b.xr.last_error=error_text;
         // Only the polled terminal event at a closed frame is restartable.
         // Partial frame, device, ownership, copy and arbitrary runtime errors stay fatal.
         const bool restart=b.xr.restartable_terminal(e.what());
-        b.xr.fault=!restart;result=restart?3:1;
+        b.xr.fault=!restart;result=restart||lost?3:1;
         try{b.write((restart?"SESSION_ENDED ":"FAULT ")+b.xr.last_error);}catch(...) {b.xr.fault=true;result=1;}
     }
     catch(...){b.xr.fault=true;b.xr.last_error=error_text="UNKNOWN_BRIDGE_ERROR";result=1;}
-    if(perfPhase147&&b.xr.frame&&b.xr.generation&&(strcmp(perfPhase147,"begin")||b.xr.begun)){try{std::ostringstream s;s<<"event=PERF147_BRIDGE_LOCK phase="<<perfPhase147<<" frame="<<b.xr.frame<<" generation="<<b.xr.generation<<" lock_ms="<<std::fixed<<std::setprecision(6)<<b.xr.perf147.ms(lockEnd147-lockStart147)<<" result="<<result;b.xr.perf147.emit(s.str());}catch(...){}}
+    if(perfPhase147&&b.xr.perf147.enabled&&b.xr.frame&&b.xr.generation&&(strcmp(perfPhase147,"begin")||b.xr.begun)){try{std::ostringstream s;s<<"event=PERF147_BRIDGE_LOCK phase="<<perfPhase147<<" frame="<<b.xr.frame<<" generation="<<b.xr.generation<<" lock_ms="<<std::fixed<<std::setprecision(6)<<b.xr.perf147.ms(lockEnd147-lockStart147)<<" result="<<result;b.xr.perf147.emit(s.str());}catch(...){}}
     b.owner.store(0);ReleaseSRWLockExclusive(&b.lock);return result;
 }
 int GX_CALL create(const GxConfig*c,void**out) noexcept {
@@ -74,7 +77,7 @@ int GX_CALL capture(void*h,uint64_t f,uint64_t g,uint32_t e,void*t) noexcept {
     return guarded(h,[&](Bridge&b){b.xr.capture(f,g,e,static_cast<ID3D11Texture2D*>(t));});
 }
 int GX_CALL finish(void*h,uint64_t f,uint64_t g) noexcept {return guarded(h,[&](Bridge&b){b.xr.finish(f,g);},false,"finish");}
-int GX_CALL cancel(void*h) noexcept {return guarded(h,[](Bridge&b){b.xr.finish(0,0,true);},true);}
+int GX_CALL cancel(void*h) noexcept {return guarded(h,[](Bridge&b){if(!b.xr.lost116)b.xr.finish(0,0,true);},true);}
 int GX_CALL destroy(void*h) noexcept {
     if(!h)return 0;
     auto rc=guarded(h,[](Bridge&b){b.xr.close();},true);
@@ -130,6 +133,28 @@ extern "C" int GX_CALL GtavxrSetPanelPlacements2(void*h,const GxPanelPlacements2
         GxPanelPlacements next;
         native_xr::demand(state&&gx_panel::upgrade(*state,next),"PANEL_PLACEMENT_V2_ABI");
         b.xr.set_panel_placements(next);
+    });
+}
+extern "C" int GX_CALL GtavxrWorldFilter112(void*h,unsigned mode,unsigned strength,unsigned,unsigned) noexcept {
+    return guarded(h,[&](Bridge& b){
+        b.xr.requestedDetail112=mode>=1&&mode<=3&&strength&&strength<=100?(mode<<8)|strength:0;
+    });
+}
+extern "C" int GX_CALL GtavxrBurst114(void*h) noexcept {
+    return guarded(h,[&](Bridge& b){
+        b.xr.cancelBurst114();
+        if(b.xr.width&&b.xr.height&&uint64_t(b.xr.width)*b.xr.height*24<=320ull*1024*1024){
+            b.xr.burst114=true;b.xr.snapDue110=GetTickCount64()+2000;b.xr.log("BURST114 armed delay_ms=2000 pairs=3");
+        }else b.xr.log("BURST114 refused 320MiB limit");
+    });
+}
+extern "C" int GX_CALL GtavxrSnapshot110(void*h) noexcept {
+    return guarded(h,[&](Bridge&b){b.xr.cancelBurst114();b.xr.snapDue110=GetTickCount64()+5000;b.xr.log("SNAP110 armed delay_ms=5000");});
+}
+extern "C" int GX_CALL GtavxrSubtitleStyle110(void*h,unsigned alpha,unsigned height,unsigned size,unsigned lang) noexcept {
+    return guarded(h,[&](Bridge& b){
+        native_xr::demand(alpha<=100&&(!height||(height>=5&&height<=50))&&(!size||(size>=30&&size<=300)),"SUBTITLE_STYLE");
+        b.xr.subAlpha110=alpha;b.xr.subHeight110=height;b.xr.subSize110=size;b.xr.subLanguage110=lang;
     });
 }
 extern "C" int GX_CALL GtavxrSetPanelPlacements3(void*h,const GxPanelPlacements*state) noexcept {

@@ -9,6 +9,7 @@
 #include "../ui/ui_visibility.h"
 #include "../physics/physical_tuning.h"
 #include "../xr/pacing_policy.h"
+#include "../input/movement_actions108.h"
 #include "../scope/sniper_eye.h"      // build141 E: Scope Eye selector policy/labels
 #include "../scope/scope_mode.h"      // build143 F5: scope view / panel size
 #include "../xr/quality.h"            // build141 C: optional quality page policy
@@ -17,6 +18,11 @@
 #include "../body/body_view_situation.h" // build167 item 5
 #include "../input/action_bindings.h"
 #include "../xr/theatre_policy.h"
+#include "preferences110.h"
+#include "guide114.h"
+#include "spatial118.h"
+#include "grid_walk.h"
+#include "pointer_focus.h"
 namespace gx_menu
 {
 enum Command
@@ -86,9 +92,9 @@ enum Command
     PANEL_SIZE,
     PANEL_COPY,
     PANEL_PASTE,
-    PANEL_MODEL,
+    MAP_MODEL118, MAP_CLASS118, MAP_RESET118, MAP_INHERIT118, MAP_COPY118, MAP_FOCUS118, PANEL_MODEL, PANEL_SHARE116, PANEL_UNDO116,
     PANEL_RESET,
-    PANEL_RESET_ALL
+    PANEL_RESET_ALL, SUB_FOCUS110, SUB_SIZE110, SUB_RESET110, SUB_MOVE110, CAPTURE110, TRACE_DRIVE, TRACE_VIEW, TRACE_STORY, TRACE_MARK, TRACE_STOP, BURST114
 }; // build167 items 1/2 (Result.vehicle 1 = right, 2 = left on value rows)
 enum Page
 {
@@ -148,7 +154,14 @@ enum Page
     BODY_VIEW,
     GRAPHICS_NEURAL,
     ACTION_BINDINGS_PAGE,
-    CAMERA_SETTINGS_PAGE // Settings > Camera: native camera switch and how cutscenes are shown
+    CAMERA_SETTINGS_PAGE,
+    DIAG110,
+    DRIVE110,
+    MOVE110,
+    SUB110,
+    FEEDBACK110,
+    DETAIL110,
+    LAST110, GUIDE114, QUICK116, SPACE118, MAP118, CONFIRM118, START116, IFRUIT, FIND124 // Settings > Camera: native camera switch and how cutscenes are shown
 }; // build164: the unreachable retired pages (145 +/- pages, 163 Interfaces/Performance) are gone
 enum
 {
@@ -157,6 +170,7 @@ enum
 }; // build167 item 3
 struct Settings
 {
+    gx110::Prefs extra;
     gx_physical_tuning::Settings physics;
     menyoo_vr::Appearance appearance;
     bool smooth, wrist, steering, drivingRumble, contextIndicators;
@@ -218,6 +232,9 @@ struct Settings
     // build165 item 5: left stick throttle / brake while aiming (driver, right grip), switch ON (OFF = 164); item 12: walk
     // direction 0 = HMD (default, today), 1 = where the left controller points
     int moveDirection;
+    gx_guide114::Progress learn114;
+    bool stickJump108;
+    int bicycleJump108, aimStability108;
     // Settings > Camera > Cutscenes: 0 = current VR camera, 1 = stereo theatre (default)
     int cutsceneView;
     // build165 item 10: parachute mode 0 NORMAL (today) / 1 IMMERSIVE, camera follows the canopy, dive view, auto-open (OFF = today)
@@ -228,7 +245,7 @@ struct Settings
     gx_action_bindings::Config actionBindings;
     // build165 item 17: Imagen screen-effect switches (ON = today) and Fisica > Avanzado thresholds (30 cm / 100 % = today)
     bool screenDamage, screenFilters;
-    int legsCrouchCm, strikeSpeedPercent;
+    int strikeSpeedPercent;
     // build166 items 5/6: Mods (100 % / off = today)
     int modsPedPercent, modsTrafficPercent;
     bool modsMpMaps;
@@ -277,6 +294,7 @@ struct Settings
         invertFlightPitch = false;
         stickDrive = true;
         moveDirection = 0;
+        stickJump108 = false; bicycleJump108 = 0; aimStability108 = 50;
         cutsceneView = gx_theatre::DefaultView;
         parachuteMode = 0;
         parachuteFollow = parachuteDive = parachuteAuto = false;
@@ -285,7 +303,6 @@ struct Settings
                 buttonMap[c][b] = gx_button_map::SAME;
         actionBindings.reset();
         screenDamage = screenFilters = true;
-        legsCrouchCm = 30;
         strikeSpeedPercent = 100;
         modsPedPercent = modsTrafficPercent = 100;
         modsMpMaps = false;
@@ -307,16 +324,17 @@ struct Settings
         for (unsigned t = 0; t < gx_vehicle_camera::TYPE_COUNT; ++t)
             if (vehicleCamera[t] != o.vehicleCamera[t] || vehicleFollow[t] != o.vehicleFollow[t])
                 return false;
-        return flightSensitivity[0] == o.flightSensitivity[0] &&
+        return extra == o.extra && flightSensitivity[0] == o.flightSensitivity[0] &&
                flightSensitivity[1] == o.flightSensitivity[1] && controlFrame == o.controlFrame &&
                levelHarden == o.levelHarden && invertFlightPitch == o.invertFlightPitch &&
                stickDrive == o.stickDrive && moveDirection == o.moveDirection &&
+               learn114.pack()==o.learn114.pack() && stickJump108 == o.stickJump108 && bicycleJump108 == o.bicycleJump108 && aimStability108 == o.aimStability108 &&
                cutsceneView == o.cutsceneView &&
                parachuteMode == o.parachuteMode && parachuteFollow == o.parachuteFollow &&
                parachuteDive == o.parachuteDive && parachuteAuto == o.parachuteAuto && sameButtons(o) &&
                actionBindings.same(o.actionBindings) &&
                screenDamage == o.screenDamage && screenFilters == o.screenFilters &&
-               legsCrouchCm == o.legsCrouchCm && strikeSpeedPercent == o.strikeSpeedPercent &&
+               strikeSpeedPercent == o.strikeSpeedPercent &&
                modsPedPercent == o.modsPedPercent && modsTrafficPercent == o.modsTrafficPercent &&
                modsMpMaps == o.modsMpMaps && leftRealistic == o.leftRealistic &&
                swapWeaponHandButtons == o.swapWeaponHandButtons &&
@@ -442,6 +460,8 @@ enum SettingsRow
     S_IMAGE,
     S_APPEARANCE,
     S_CAMERA,
+    S_MORE110,
+    S_DIAG110,
     S_BACK,
     S_COUNT
 };
@@ -452,6 +472,8 @@ enum MovementRow
     MV_DIRECTION,
     MV_PARACHUTE,
     MV_HEAD_FADE,
+    MV_JUMP108, MV_BIKE_JUMP108,
+    MV_MORE110,
     MV_BACK,
     MV_COUNT
 }; // build165: turn mode, turn rate, walk direction, item 10
@@ -459,6 +481,7 @@ enum CameraRow
 {
     CM_CUTSCENES,
     CM_NATIVE,
+    CM_MORE110,
     CM_BACK,
     CM_COUNT
 }; // Settings > Camera
@@ -514,6 +537,7 @@ enum ImageRow
     IM_DAMAGE,
     IM_FILTERS,
     IM_NEURAL,
+    IM_DETAIL110,
     IM_BACK,
     IM_COUNT
 }; // build163: Performance rows + Calidad grafica sub-page
@@ -523,6 +547,10 @@ enum GraphicsRow
     GR_INTENSITY,
     GR_COMPARE,
     GR_STATUS,
+    GR_RUNTIME_SIZE,
+    GR_OUTPUT_SIZE,
+    GR_INTERNAL_SIZE,
+    GR_REASON,
     GR_BACK,
     GR_COUNT
 }; // 167-neural B5: Imagen y rendimiento > Graficos neurales
@@ -537,6 +565,7 @@ enum VehicleSettingsRow
     VS_CONTROL,
     VS_HARDEN,
     VS_STICK,
+    VS_MORE110,
     VS_BACK,
     VS_COUNT
 }; // build165 item 5: VS_STICK165
@@ -575,6 +604,8 @@ enum WeaponsRow
     W_WORLD,
     W_SCOPE,
     W_SWAP_HAND_BUTTONS,
+    W_AIM_STABILITY108,
+    W_ZOOM110,
     W_BACK,
     W_COUNT
 };
@@ -589,16 +620,35 @@ enum HudRow
 {
     H_WRIST,
     H_HIDE_AIM,
-    H_VISIBILITY,
     H_WRIST_CALIBRATION,
-    H_PANELS,
-    H_BUTTONS,
     H_VRPROMPTS,
     H_INDICATORS,
     H_MENU_SIZE,
     H_PAUSE_SIZE,
     H_BACK,
     H_COUNT
+};
+// HUD and map: the single entry for everything drawn in the player's space.
+enum SpaceRow
+{
+    SP_MAP,
+    SP_VISIBILITY,
+    SP_WRIST,
+    SP_BUTTONS,
+    SP_PANELS,
+    SP_SUBTITLES,
+    SP_VEHICLE,
+    SP_BACK,
+    SP_COUNT
+};
+// iFruit interface, three pages: look, place and touch, comfort.
+enum InterfaceRow
+{
+    IF_TINT, IF_WALL, IF_CONTRAST, IF_BIG, IF_COMPACT, IF_LANGUAGE,
+    IF_PIN, IF_DIST, IF_HANDS, IF_REACH, IF_BUZZ, IF_AUDIO,
+    IF_QUIET, IF_LIVE, IF_WALK, IF_DRIVE, IF_TURN,
+    IF_BACK,
+    IF_COUNT
 };
 enum PhysicsRow
 {
@@ -613,7 +663,6 @@ enum PhysicsRow
 }; // build163: Piernas suaves (permanent)
 enum AdvancedRow
 {
-    AD_CROUCH,
     AD_STRIKE,
     AD_RESET,
     AD_BACK,
@@ -640,7 +689,7 @@ enum PanelRow
     PN_MODEL,
     PN_VEHICLE,
     PN_RESET,
-    PN_RESET_ALL,
+    PN_RESET_ALL, PN_SHARE116, PN_UNDO116,
     PN_BACK,
     PN_COUNT
 }; // build167 items 1/2
@@ -669,6 +718,7 @@ enum HapticsRow
 {
     HA_PERCENT,
     HA_DRIVING,
+    HA_MORE110,
     HA_BACK,
     HA_COUNT
 };
@@ -788,6 +838,7 @@ inline int nextEyeInt(int e)
                : (e == gx_sniper_eye::SCOPE_EYE_LEFT ? gx_sniper_eye::SCOPE_EYE_AUTO
                                                      : gx_sniper_eye::SCOPE_EYE_RIGHT);
 }
+#include "directory.inl"
 struct Result
 {
     bool consume, changed;
@@ -802,26 +853,255 @@ class Menu
     double lastTime, repeatAt, repeatXAt;
     int directionX_;
     Page page_;
+    Page came_[IFRUIT+4]; // where each page was opened from: B always returns there
+    void more110(Page page){go(page);}
     unsigned selected_, offset_, category_, catalogCount_;
     int direction_;
     unsigned buttonContext_;
     bool buttonCapture_; // build165 item 13: context shown, waiting for a button
+    unsigned memory116[FIND124+1],offset118[FIND124+1];
+    // Pages of the fallback trainer keep their written Back row and long lists.
+    static bool classic(Page p){
+        switch(p){
+        case TRAINER:case VEHICLES:case VEHICLE_CLASSES:case PLAYER:case WEAPONS:case VEHICLE_ACTIONS:case WEATHER:
+        case CLOCK_PAGE:case WEAPON_CLASSES:case WEAPON_ITEMS:case ABILITIES:case PROTAGONISTS:case MODEL_CHANGER:
+        case MODEL_CLASSES:case MODEL_ITEMS:return true;
+        default:return false;
+        }
+    }
+    // The back button is always on screen and on B, so these pages do not spend a row on it.
+    static bool trims(Page p){
+        return p==PROTAGONISTS||(!classic(p)&&p!=OPTIONS&&p!=FIND124&&p!=CONFIRM118&&p!=START116&&p!=GUIDE114);
+    }
+    static bool remember116(Page p){return p==OPTIONS||trims(p);}
     void go(Page p)
     {
+        const Page from=page_;
+        if(p!=from&&trims(p)&&from!=CONFIRM118&&!(trims(from)&&came_[from]==p))
+            came_[p]=from==FIND124||from==START116||classic(from)?OPTIONS:from;
+        visit124(p);if(p==FIND124){query124[0]=0;index126();}
+        ++epoch118;pointOp118=0;aside=0;
+        if(remember116(page_)){
+            memory116[page_]=selected_;offset118[page_]=offset_;
+        }
         page_ = p;
         selected_ = offset_ = catalogCount_ = 0;
         buttonCapture_ = false;
+        if(remember116(p)){selected_=memory116[p];offset_=offset118[p];ensureVisible();}
         if (p == OPTIONS)
             legacyTrainer_ = false;
     }
     static unsigned buttons(const GxInput& i)
     {
         return i.buttons & (((i.active_hands & 1) ? (GX_X | GX_Y | GX_LCLICK | GX_MENU) : 0) |
-                            ((i.active_hands & 2) ? (GX_A | GX_B | GX_RCLICK) : 0));
+                            ((i.active_hands & 2) ? (GX_A | GX_B | GX_RCLICK | ((i.reserved & GX_INPUT_STEAMVR) ? GX_MENU : 0)) : 0));
     }
 
   public:
+    // This directory contains navigation only. Never dispatch the first command of a result.
+    enum { destinations126=directoryCount };
+    int aside; // launcher focus outside the grid: 0, or the pointer row -2..-6 (dock, search)
+    unsigned matches126[destinations126],found126;
+    gx_spatial118::Context126 world126;
+    unsigned actor126; // 1 Michael, 2 Franklin, 3 Trevor, 0 anyone else
+    char query124[16];
+    unsigned layout124,subtitle124;
+    unsigned facts126; // rows on screen that only report a value
+    unsigned recent124[3];
+    static const char* destination124(unsigned i,unsigned l){
+        return i>=destinations126?"":l>2?directory[i].words:directory[i].name[l];
+    }
+    static Page target124(unsigned i){return i<destinations126?directory[i].page:OPTIONS;}
+    // The page an exact result lives in, or none for a page result.
+    static unsigned place126(unsigned i){
+        if(i<destinations126&&directory[i].row>=0)for(unsigned j=0;j<destinations126;++j)
+            if(directory[j].row<0&&directory[j].page==directory[i].page)return j;
+        return destinations126;
+    }
+    unsigned exact126(unsigned i)const{
+        const Destination& d=directory[i];
+        if(!d.field)return unsigned(d.row);
+        for(unsigned n=0;;++n){
+            const gx110::Option* o=gx110::at(settings.extra,d.page-DRIVE110,n);
+            if(!o)return 0;
+            if(o->field==d.field)return n+(d.page==SUB110?3:0);
+        }
+    }
+    static bool contains124(const char* value,const char* q){
+        char norm[160];unsigned n=0;
+        for(;*value&&n<159;++value){
+            unsigned c=(unsigned char)*value;
+            if(c==195&&value[1]){
+                c=(unsigned char)*++value|32;
+                c=c<=165?'A':c==167?'C':c<=171?'E':c<=175?'I':c==177?'N':c<=182?'O':'U';
+            }
+            if(c>='a'&&c<='z')c-=32;
+            if(c>='A'&&c<='Z')norm[n++]=(char)c;
+        }
+        norm[n]=0;return strstr(norm,q)!=NULL;
+    }
+    void index126(){
+        char matchText[16]={};unsigned z=0;
+        for(unsigned k=0;k<15&&query124[k];++k){
+            char c=query124[k];if(c!=' ')matchText[z++]=c=='~'?'N':c=='^'?'C':c;
+        }
+        found126=0;
+        for(unsigned n=0;n<destinations126+3;n++){
+            unsigned j=n<3?recent124[n]:n-3;
+            if(j>=destinations126||(n>=3&&(j==recent124[0]||j==recent124[1]||j==recent124[2])))continue;
+            for(unsigned l=0;l<4;l++)if(!z||contains124(destination124(j,l),matchText)){
+                matches126[found126++]=j;break;
+            }
+        }
+    }
+    unsigned find124(unsigned index)const{return index<found126?matches126[index]:destinations126;}
+    void visit124(Page pg){
+        for(unsigned j=0;j<destinations126&&directory[j].row<0;j++)if(pg==target124(j)){
+            if(recent124[0]!=j){
+                if(recent124[1]!=j)recent124[2]=recent124[1];
+                recent124[1]=recent124[0];recent124[0]=j;
+            }
+            break;
+        }
+    }
+    int slide124;
+    const gx110::Option* slider124(unsigned index)const{
+        if(page_<DRIVE110||page_>=LAST110||(page_==SUB110&&index<3))return NULL;
+        const gx110::Option* opt=gx110::at(settings.extra,page_-DRIVE110,index-(page_==SUB110?3:0));
+        return opt&&opt->kind==1&&opt->step>0&&opt->hi>opt->lo?opt:NULL;
+    }
+    unsigned epoch118,pointOp118;
+    Command confirm118;
+    gx_spatial118::Pin123 pin123;
+    unsigned space118()const{return settings.extra.dist118|(settings.extra.big118?4u:0u)|(settings.extra.quiet118?8u:0u);}
+    // Project onto UI-owned axes only. Raw poses and gameplay input stay unchanged.
+    void splitPanel(GxInput& ui,bool driving,unsigned held)const{
+        if(!livePanel()||!(ui.active_hands&2u))return;
+        if(driving?steerPanel():walkPanel())ui.stick[0][0]=ui.stick[0][1]=0;
+        if(!driving&&turnPanel())ui.stick[1][0]=0;
+        // Only an already attached steering hand keeps its pedal and grip.
+        if(driving&&steerPanel())for(int i=0;i<2;i++)if(held&(1u<<i)){
+            ui.trigger[i]=ui.grip[i]=0;
+        }
+    }
+    // Only measuring, placing the map, confirming and capturing a button stop the player.
+    bool livePanel()const{
+        return opened && !buttonCapture_ && !releaseBarrier && page_!=CONFIRM118 && page_!=CALIBRATION &&
+               page_!=HEIGHT && page_!=MAP118 && settings.extra.liveXR!=1;
+    }
+    bool walkPanel()const{return livePanel()&&(settings.extra.liveXR==0||settings.extra.walkXR);}
+    bool steerPanel()const{return livePanel()&&(settings.extra.liveXR==0||settings.extra.driveXR);}
+    bool turnPanel()const{return livePanel()&&settings.extra.turnXR!=0;}
+    gx_loco::Pad panelPad(const gx_loco::Pad& mapped,bool allowed,bool seated,bool driver,unsigned attached,unsigned active)const{
+        gx_loco::Pad out;
+        if(!allowed || !(active&2u))return out; // single left controller becomes the menu navigator
+        if(!seated && walkPanel() && (active&1u)){out.lx=mapped.lx;out.ly=mapped.ly;}
+        if(!seated && turnPanel())out.rx=mapped.rx;
+        if(seated && driver && steerPanel()){
+            if(active&1u)out.lx=mapped.lx;
+            // Only a pre-existing steering grip may own a pedal. A free trigger selects the UI.
+            if(active&attached&1u)out.lt=mapped.lt;
+            if(active&attached&2u)out.rt=mapped.rt;
+        }
+        return out;
+    }
+    // The row under the pointer becomes the selected row, so the stick, A and the help text continue from it.
+    // Resting on the color row of the interface page would swap the palette under the finger: that one waits.
+    bool follow118(int row,bool taking=false){
+        if(!opened||releaseBarrier||buttonCapture_)return false;
+        if(row<=-2&&row>=-6){if(page_!=OPTIONS)return false;aside=row;return true;}
+        if(row<0||unsigned(row)<offset()||unsigned(row)>=offset()+items())return false;
+        if(!taking&&page_==IFRUIT&&(row==IF_TINT||selected_==IF_TINT))return unsigned(row)==selected_;
+        selected_=unsigned(row);aside=0;return true;
+    }
+    bool point118(int row,int op,int level=-1,bool grouped=false){
+        slide124=-1;
+        if(!opened||releaseBarrier||buttonCapture_||op<1||op>6)return false;
+        if(page_==IFRUIT&&selected_==IF_TINT&&op==1&&row<=-40&&row>=-49){
+            if(row==-48?(level<8||level>18367):level!=-1)return false;
+            slide124=20000+(row==-48?level:row==-49?int(gx_spatial118::Sheet::AutoColor):-40-row);
+            pointOp118=1;return true;
+        }
+        if(page_==IFRUIT&&row==IF_TINT&&op==1&&selected_!=IF_TINT){selected_=IF_TINT;return true;} // open the palette first
+        if(row==-6&&page_==OPTIONS&&op==1){go(FIND124);return true;}
+        if(page_==FIND124&&row<=-7&&row>=-37&&op==1){
+            const unsigned key=unsigned(-7-row),n=unsigned(strlen(query124));
+            if(key==29){
+                if(selected_>=found126)return false;
+                pointOp118=1;return true;
+            }
+            if(key==30&&settings.appearance.language!=1&&settings.appearance.language!=2)return false;
+            if(!n&&(key==26||key==27))return false;
+            if(key==27)query124[0]=0;
+            else if(key==26){if(n)query124[n-1]=0;}
+            else if(n+1<sizeof(query124)){
+                if(key==28&&(!n||query124[n-1]==' '))return false;
+                query124[n]=key==28?' ':key==30?(settings.appearance.language==1?'~':'^'):char('A'+key);query124[n+1]=0;
+            }else return false;
+            index126();
+            ++epoch118;selected_=offset_=0;return true;
+        }
+        if(row<=-2){
+            if(page_!=OPTIONS || op!=1 || row < -5)return false;
+            const Page target[]={VEHICLE_SETTINGS,WEAPON_SETTINGS_PAGE,SUB110,IFRUIT};
+            const Page pg=target[-row-2];
+            go(pg);
+            return true;
+        }
+        if(row>=0){
+            if(unsigned(row)<offset()||unsigned(row)>=offset()+items())return false;
+            selected_=unsigned(row);aside=0;
+        }
+        if(level>=0){if(op!=1||row<0||!slider124(selected_)||level>1000)return false;slide124=level;}
+        if(grouped && row==-1 && (op==4||op==5) && span125()!=12){
+            const unsigned first=offset(),after=first+items();
+            if(op==4 ? !first : after>=rows())return false;
+            // The tick delivers one ordinary Up/Down. Do not synthesize Enter.
+            selected_=op==4?first-span125()+1:after-1;
+        }
+        pointOp118=unsigned(op);return true;
+    }
+    void finishMap118(const GxInput& pad){
+        opened=true;releaseBarrier=true;returnFromExternal(MAP118,pad);
+    }
     Settings settings;
+    gx_guide114::Guide guide114;
+    bool saveFailed116,panelFailed116,retry116,retryPanels116;
+    int draftLang116,draftHeight116,applyHeight116;
+    bool draftSmooth116;
+    gx110::Prefs draft116;
+    void welcome116(){
+        draft116=settings.extra;draftLang116=settings.appearance.language;
+        draftHeight116=0;draftSmooth116=settings.smooth;go(START116);
+    }
+    void apply116(){
+        settings.extra=draft116;settings.extra.welcomed=1;settings.appearance.language=draftLang116;
+        settings.smooth=draftSmooth116;applyHeight116=draftHeight116;
+    }
+    bool change116(int d){
+        if(page_==QUICK116&&selected_<3){
+            gx110::Prefs& a=settings.extra;
+            int& v=selected_==0?a.favA:selected_==1?a.favB:a.favC;
+            for(int n=0;n<9;++n){
+                int old=v;v=(v+9+d)%9;
+                if(!v||((selected_==0||a.favA!=v)&&(selected_==1||a.favB!=v)&&(selected_==2||a.favC!=v)))return true;
+                (void)old;
+            }
+        }
+        if(page_!=START116)return false;
+        switch(selected_){
+        case 0:draftLang116=(draftLang116+3+d)%3;break;
+        case 1:draftHeight116=clampStep(draftHeight116,d,2,-40,40);break;
+        case 2:draftSmooth116=!draftSmooth116;break;
+        case 5:draft116.guidePos=(draft116.guidePos+3+d)%3;break;
+        case 6:draft116.guideBig=!draft116.guideBig;break;
+        case 7:draft116.contrast=!draft116.contrast;break;
+        case 8:draft116.guideRight=!draft116.guideRight;break;
+        case 9:draft116.lowReach=!draft116.lowReach;break;
+        default:return false;
+        }
+        return true;
+    }
     unsigned vehicleModel, weaponModel, weaponGroup;
     int vehicleSeat;
     bool secondFamily;
@@ -845,6 +1125,12 @@ class Menu
           protagonistsFromRoot_(false), pacing(0), pacingForced(false), perfFrameMs(0), perfRenderMs(0)
     {
         perfGpuMs[0] = perfGpuMs[1] = 0;
+        for(unsigned i=0;i<=FIND124;++i){memory116[i]=offset118[i]=0;came_[i]=OPTIONS;}
+        aside=0;actor126=0;
+        layout124=0;subtitle124=100;facts126=0;memset(query124,0,sizeof(query124));recent124[0]=recent124[1]=recent124[2]=destinations126;found126=0;memset(matches126,0,sizeof(matches126));world126=gx_spatial118::Context126();
+        slide124=-1;epoch118=pointOp118=0;confirm118=NONE;
+        saveFailed116=panelFailed116=retry116=retryPanels116=draftSmooth116=false;
+        draftLang116=draftHeight116=applyHeight116=0;
         buttonContext_ = 0;
         buttonCapture_ = false;
     }
@@ -890,6 +1176,21 @@ class Menu
     }
     unsigned rows() const
     {
+        const unsigned n=total();
+        return trims(page_)&&n>1?n-1:n;
+    }
+    unsigned total() const
+    {
+        if(page_==SPACE118)return SP_COUNT;
+        if(page_==FIND124)return found126?found126:1;
+        if(page_==IFRUIT)return IF_COUNT;
+        if(page_==MAP118)return 9;
+        if(page_==CONFIRM118)return 2;
+        if(page_==START116)return 10;
+        if(page_==QUICK116)return 7;
+        if(page_==GUIDE114)return guide114.rows(settings.learn114);
+        if(page_==DIAG110)return 8;
+        if(page_>=DRIVE110&&page_<LAST110)return gx110::size(settings.extra,page_-DRIVE110)+(page_==SUB110?5:2);
         if (page_ == IMAGE)
             return IM_COUNT; // build163
         if (page_ == GRAPHICS_NEURAL)
@@ -931,7 +1232,7 @@ class Menu
         if (page_ == RELOAD_SETTINGS_PAGE)
             return RL_COUNT;
         if (page_ == MENU_APPEARANCE)
-            return 4;
+            return 5;
         if (page_ == MENU_COLOURS)
             return menyoo_vr::ColourRoleCount + 1;
         if (page_ == MENU_COLOUR)
@@ -992,10 +1293,24 @@ class Menu
             return 7;
         }
     }
+    unsigned span125() const
+    {
+        // At most seven options at a time, split evenly. Launcher-like pages show everything.
+        if(classic(page_)||page_==OPTIONS)return 12;
+        if(page_==QUICK_ACTIONS_PAGE||page_==SETTINGS)return 14;
+        if(page_==FIND124)return 4;
+        if(page_==IFRUIT)return 6;
+        if(page_==GUIDE114){
+            if(guide114.view==gx_guide114::Guide::CHAPTERS)return 14;
+            if(guide114.view==gx_guide114::Guide::LESSON)return 8;
+        }
+        const unsigned n=rows(),groups=(n+6)/7;
+        return n<=7?7u:(n+groups-1)/groups;
+    }
     unsigned items() const
     {
-        const unsigned n = rows() > offset_ ? rows() - offset_ : 0;
-        return n > 12 ? 12 : n;
+        const unsigned k=span125(),first=k==12?offset_:selected_/k*k,all=rows();
+        return all<=first?0:all-first>k?k:all-first;
     }
     void ensureVisible()
     {
@@ -1008,7 +1323,7 @@ class Menu
     }
     unsigned offset() const
     {
-        return offset_;
+        const unsigned k=span125();return k==12?offset_:selected_/k*k;
     }
     unsigned category() const
     {
@@ -1021,6 +1336,8 @@ class Menu
     }
     void close()
     {
+        pin123.leave124();
+        if(page_==START116||page_==GUIDE114)guide114.left(settings.learn114);
         opened = false;
         releaseBarrier = true;
     }
@@ -1031,6 +1348,7 @@ class Menu
             return false;
         opened = true;
         go(p);
+        came_[p]=OPTIONS;
         stickLatch = stickXLatch = true;
         return true;
     }
@@ -1039,11 +1357,88 @@ class Menu
         const char* names[] = {"adder", "sultan", "blista", "banshee", "buffalo", "baller"};
         return n < 6 ? names[n] : NULL;
     }
+    bool style126(int d){
+        gx110::Prefs& x=settings.extra;
+        d=d>0?1:-1;
+        if(selected_==IF_LANGUAGE){settings.appearance.language=(settings.appearance.language%3+3+d)%3;return true;}
+        if(selected_==IF_TINT){
+            int& c=x.tintXR;const int own=gx_spatial118::Sheet::AutoColor;
+            if(c>=8&&c<own)c+=((c-8)%360+360+d)%360-(c-8)%360;
+            else{const int at=((c==own?8:c)+9+d)%9;c=at==8?own:at;}
+            return true;
+        }
+        if(selected_==IF_WALK||selected_==IF_DRIVE){
+            // Changing one of them starts from what the automatic mode was doing.
+            if(x.liveXR!=2){x.walkXR=x.driveXR=x.liveXR==0;x.liveXR=2;}
+        }
+        static int gx110::Prefs::* const field[IF_BACK]={&gx110::Prefs::tintXR,&gx110::Prefs::wallXR,&gx110::Prefs::brightXR,&gx110::Prefs::big118,
+            &gx110::Prefs::compactXR,&gx110::Prefs::tintXR,&gx110::Prefs::pinXR,&gx110::Prefs::dist118,&gx110::Prefs::handsXR,&gx110::Prefs::reachXR,
+            &gx110::Prefs::buzzXR,&gx110::Prefs::audioXR,&gx110::Prefs::quiet118,&gx110::Prefs::liveXR,&gx110::Prefs::walkXR,&gx110::Prefs::driveXR,&gx110::Prefs::turnXR};
+        static const int states[IF_BACK]={1,4,2,2,2,1,3,3,3,3,2,2,2,3,2,2,2};
+        if(selected_>=IF_BACK)return false;
+        int& v=x.*field[selected_];const int n=states[selected_];
+        v=(v%n+n+d)%n;
+        if(selected_==IF_PIN)pin123.leave124();
+        return true;
+    }
+    // Two-dimensional pages. Returns false where left and right belong to the value.
+    // The next target comes from the rectangles on screen, never from a separate count of columns.
+    gx_spatial118::GridLine line_;
+    bool walk126(int dx,int dy){
+        using gx_spatial118::Sheet;
+        const int n=int(rows());
+        if(page_==FIND124){
+            // Two columns that continue on the next page.
+            int at=int(selected_);
+            if(dx)at=(at+n+dx)%n;
+            else{
+                const int to=at+2*dy;
+                if(to>=n)at=at/2<(n-1)/2?n-1:at%2;
+                else if(to<0){const int last=(n-1)/2*2+at;at=last>=n?n-1:last;}
+                else at=to;
+            }
+            selected_=unsigned(at);ensureVisible();return true;
+        }
+        Sheet a={};a.skin=page_==OPTIONS?1:2;a.compact=settings.extra.compactXR!=0;
+        a.total=rows();a.count=items();a.offset=offset();
+        const bool home=page_==OPTIONS;
+        if(page_==QUICK_ACTIONS_PAGE)a.design=Sheet::Actions;
+        else if(page_==SETTINGS||(page_==GUIDE114&&guide114.view==gx_guide114::Guide::CHAPTERS))a.design=Sheet::Grid;
+        else if(page_==GUIDE114&&guide114.view==gx_guide114::Guide::LESSON)a.design=Sheet::Card;
+        else if(page_==CONFIRM118||(page_==GUIDE114&&guide114.view==gx_guide114::Guide::RESET))a.design=Sheet::Confirm;
+        else if(!home&&!(classic(page_)&&a.twin()))return false;
+        if(dy&&(a.design==Sheet::Confirm||(a.design==Sheet::Standard&&!home)))return false;   // one after another
+        gx_spatial118::GridWalk w;
+        enum{Finder=100,Dock};
+        for(unsigned i=0;i<a.count;++i)w.add(int(i),a.tile(i));
+        if(home){
+            w.add(Finder,a.finder());
+            for(unsigned i=0;i<4;++i)w.add(Dock+int(i),a.dock(i));
+        }
+        const int from=home&&aside?(aside==-6?int(Finder):int(Dock)-2-aside):int(selected_-a.offset);
+        const int to=line_.step(w,unsigned(page_)*64+(home&&a.compact?1:0),from,dx,dy,!home);
+        if(to>=Finder)aside=to==Finder?-6:Dock-2-to;
+        else{aside=0;selected_=a.offset+unsigned(to<0?0:to);}
+        ensureVisible();return true;
+    }
     // build145: stick Left/Right on the selected row. Returns true when a value changed (or a command was emitted).
     bool adjust(int d, Result& out)
     {
         if (!d)
             return false;
+        if(page_==IFRUIT)return style126(d);
+        if(page_==SPACE118){
+            if(selected_!=SP_VEHICLE)return false;
+            settings.vehiclePanels=!settings.vehiclePanels;return true;
+        }
+        if(page_==START116||page_==QUICK116)return change116(d);
+        if(page_==SUB110&&selected_<3){
+            if(selected_==0)gx_ui_visibility::toggle(settings.visibility,gx_ui_element::Subtitles);
+            else if(selected_==1){out.command=SUB_SIZE110;out.vehicle=d>0?1:2;}
+            else return false;
+            return true;
+        }
+        if(page_>=DRIVE110&&page_<LAST110)return gx110::change(settings.extra,page_-DRIVE110,selected_-(page_==SUB110?3:0),d,false);
         switch (page_)
         {
         case CAMERA_SETTINGS_PAGE:
@@ -1061,6 +1456,10 @@ class Menu
             {
                 settings.moveDirection = settings.moveDirection ? 0 : 1;
                 return true;
+            }
+            if (selected_ == MV_JUMP108){settings.stickJump108=!settings.stickJump108;return true;}
+            if (selected_ == MV_BIKE_JUMP108){
+                for(int attempt108=0;attempt108<gx_move108::SourceCount;++attempt108){settings.bicycleJump108=(settings.bicycleJump108+(d>0?1:gx_move108::SourceCount-1))%gx_move108::SourceCount;if(gx_move108::allowedBike(settings.bicycleJump108,settings.actionBindings,settings.buttonMap[gx_button_map::VEHICLE]))break;}return true;
             }
             if (selected_ == MV_HEAD_FADE)
             {
@@ -1251,6 +1650,12 @@ class Menu
             }
             return false;
         case WEAPON_SETTINGS_PAGE:
+            if(selected_==W_ZOOM110)return gx110::change(settings.extra,5,0,d,false);
+            if (selected_ == W_AIM_STABILITY108)
+            {
+                settings.aimStability108 = d>0 ? (settings.aimStability108>=100?0:(settings.aimStability108>95?100:settings.aimStability108+5)) : (settings.aimStability108<=0?100:(settings.aimStability108<5?0:settings.aimStability108-5));
+                return true;
+            }
             if (selected_ == W_SUPPORT_GRIP)
             {
                 settings.supportGrip = settings.supportGrip ? 0 : 1;
@@ -1305,9 +1710,7 @@ class Menu
         case MENU_APPEARANCE:
             if (selected_ == 0)
             {
-                settings.appearance.language = settings.appearance.language == menyoo_vr::English
-                                                   ? menyoo_vr::Spanish
-                                                   : menyoo_vr::English;
+                settings.appearance.language = menyoo_vr::nextLanguage(settings.appearance.language);
                 return true;
             }
             return false;
@@ -1383,11 +1786,6 @@ class Menu
             return false;
         }
         case PHYSICS_ADVANCED: // build165 item 17
-            if (selected_ == AD_CROUCH)
-            {
-                settings.legsCrouchCm = clampStep(settings.legsCrouchCm, d, 5, 15, 50);
-                return true;
-            }
             if (selected_ == AD_STRIKE)
             {
                 settings.strikeSpeedPercent = clampStep(settings.strikeSpeedPercent, d, 10, 50, 150);
@@ -1587,9 +1985,11 @@ class Menu
             return false;
         }
     }
-    Result update(const GxInput& i, double now, bool nativePause)
+    Result update(const GxInput& i, double now, bool nativePause,bool rescue115=false)
     {
         Result out;
+        const int level124=slide124;slide124=-1;
+        const unsigned tap118=pointOp118;pointOp118=0;
         if (i.size != sizeof(i) || i.version != 1 || !i.active_hands || !gx_loco::finite(now) ||
             !gx_loco::finite(i.stick[0][1]) || !gx_loco::finite(i.stick[1][1]) ||
             !gx_loco::finite(i.stick[0][0]) || !gx_loco::finite(i.stick[1][0]))
@@ -1600,12 +2000,20 @@ class Menu
             stickLatch = stickXLatch = true;
             return out;
         }
-        const unsigned b = buttons(i), pressed = b & ~previous;
-        previous = b;
+        // A right-hand B synthesized while a layer was absent may close, never open.
+        const unsigned b = rescue115&&opened&&(i.active_hands&2u)&&(i.buttons&GX_MENU)?
+            unsigned(GX_MENU):buttons(i), pressed = (b & ~previous) | (tap118==1?unsigned(GX_A):tap118==6?unsigned(GX_B):0u);
+        // A missing controller is not evidence of a release. Retain an existing
+        // press until that hand actually reports neutral, including on confirmation screens.
+        previous = b | ((i.active_hands & 2u) ? 0u : (previous & (GX_A | GX_B | GX_RCLICK))) |
+                       ((i.active_hands & 1u) ? 0u : (previous & (GX_X | GX_Y | GX_LCLICK)));
         bool neutral = b == 0;
+        // A stick used exclusively for movement must not trap a walking player on close.
+        // Keep the barrier for buttons, triggers, remaps and the menu navigation stick.
         for (int h = 0; h < 2; ++h)
             if (i.active_hands & (1u << h))
-                neutral = neutral && fabs(i.stick[h][0]) < .25 && fabs(i.stick[h][1]) < .25 &&
+                neutral = neutral && ((h==0 && (i.active_hands&2u) && (settings.extra.liveXR==0 || (settings.extra.liveXR==2 && settings.extra.walkXR && settings.extra.driveXR))) ||
+                    (fabs(i.stick[h][0]) < .25 && fabs(i.stick[h][1]) < .25)) &&
                           i.trigger[h] < .2 && i.grip[h] < .2;
         if (nativePause)
         {
@@ -1626,7 +2034,12 @@ class Menu
             else if (!releaseBarrier)
             {
                 opened = true;
+                guide114.returning=false;
                 go(OPTIONS);
+                if(guide114.practice){guide114.view=gx_guide114::Guide::QUICK115;go(GUIDE114);}
+                else if(guide114.invite&&!guide114.offered&&!settings.learn114.mode){
+                    guide114.home();guide114.offered=true;if(!settings.extra.welcomed)welcome116();else go(GUIDE114);
+                }
                 stickLatch = stickXLatch = true;
                 out.changed = out.consume = true;
                 return out;
@@ -1663,65 +2076,12 @@ class Menu
         }
         if (pressed & GX_B)
         {
-            if (page_ == MENU_COLOUR)
-                go(MENU_COLOURS);
-            else if (page_ == MENU_COLOURS)
-                go(MENU_APPEARANCE);
-            else if (page_ == MENU_APPEARANCE)
-                go(SETTINGS);
-            else if (page_ == WRIST_ELEMENT_PROFILE)
-                go(WRIST_ELEMENTS);
-            else if (page_ == WRIST_ELEMENTS)
-                go(WRIST_PROFILE);
-            else if (page_ == WRIST_PROFILE)
-                go(WRIST_CALIBRATION);
-            else if (page_ == WRIST_CALIBRATION)
-                go(HUD);
-            else if (page_ == ANCHOR_CALIBRATION)
-                go(CALIBRATION);
-            else if (page_ == HAND_POSITION_L || page_ == HAND_POSITION_R)
-                go(HANDS);
-            else if (page_ == SECOND_HAND)
-                go(WEAPON_CALIBRATION);
-            else if (page_ == HANDS || page_ == HEIGHT || page_ == WEAPON_CALIBRATION ||
-                     page_ == VEHICLE_CALIBRATION)
-                go(CALIBRATION);
-            else if (page_ == HUD_VISIBILITY)
-                go(HUD);
-            else if (page_ == QUICK_ACTIONS_PAGE)
-                go(OPTIONS); // build165 item 16
-            else if (page_ == PHYSICS_ADVANCED)
-                go(PHYSICS); // build165 item 17
-            else if (page_ == MODS)
-                go(OPTIONS); // build166 items 5/6
-            else if (page_ == PANELS)
-                go(HUD); // build167 items 1/2
-            else if (page_ == WRIST_BUTTONS)
-                go(HUD); // build167 item 3
-            else if (page_ == BODY_VIEW)
-                go(SETTINGS); // build167 item 5
-            else if (page_ == ACTION_BINDINGS_PAGE)
-                go(BUTTON_SETTINGS_PAGE);
-            else if (page_ == BUTTON_SETTINGS_PAGE)
-                go(SETTINGS); // build165 item 13
-            else if (page_ == PARACHUTE_SETTINGS_PAGE)
-                go(MOVEMENT); // build165 item 10
-            else if (page_ == VEHICLE_CAMERA_SETTINGS_PAGE || page_ == FLIGHT)
-                go(VEHICLE_SETTINGS); // build165
-            else if (page_ == CALIBRATION || page_ == HAPTICS || page_ == HUD || page_ == PHYSICS ||
-                     page_ == VEHICLE_SETTINGS || page_ == IMAGE || page_ == MOVEMENT ||
-                     page_ == CAMERA_SETTINGS_PAGE)
-                go(SETTINGS);
-            else if (page_ == SETTINGS)
-                go(OPTIONS);
-            else if (page_ == SNIPER_SCOPE)
-                go(WEAPON_SETTINGS_PAGE);
-            else if (page_ == QUALITY || page_ == GRAPHICS_NEURAL)
-                go(IMAGE); // build163; 167-neural B5
-            else if (page_ == WEAPON_SETTINGS_PAGE)
-                go(SETTINGS);
-            else if (page_ == RELOAD_SETTINGS_PAGE)
-                go(WEAPON_SETTINGS_PAGE); // build149
+            if(page_==FIND124)go(OPTIONS);
+            else if(page_==CONFIRM118)go(confirm118==PANEL_SHARE116||confirm118==PANEL_RESET_ALL||confirm118==PANEL_MODEL?PANELS:MAP118);
+            else if(page_==START116)close();
+            else if(page_==GUIDE114){if(guide114.back())go(OPTIONS);else go(GUIDE114);}
+            else if(page_==SETTINGS&&guide114.returning){guide114.returning=false;go(GUIDE114);}
+            else if(trims(page_))go(came_[page_]);
             else if (page_ == VEHICLES)
                 go(VEHICLE_CLASSES);
             else if (page_ == WEAPON_ITEMS)
@@ -1745,8 +2105,39 @@ class Menu
             out.changed = true;
             return out;
         }
+        if(level124>=20000&&tap118==1){
+            if(page_==IFRUIT&&level124<=20000+int(gx_spatial118::Sheet::AutoColor)){
+                out.changed=settings.extra.tintXR!=level124-20000;
+                settings.extra.tintXR=level124-20000;selected_=IF_TINT;ensureVisible();
+            }
+            return out;
+        }
+        if(level124>=0&&tap118==1){
+            const gx110::Option* opt=slider124(selected_);
+            if(opt){
+                int& value=settings.extra.*(opt->field);
+                const int next=gx110::along(*opt,level124);
+                out.changed=value!=next;value=next;
+            }
+            return out;
+        }
+        if(tap118>=2&&tap118<=5){
+            if(tap118<=3)out.changed=adjust(tap118==2?-1:1,out);
+            else{
+                if(tap118==4&&selected_)--selected_;
+                if(tap118==5&&selected_+1<rows())++selected_;
+                ensureVisible();out.changed=true;
+            }
+            return out;
+        }
         // Active-hand stick (right if active). Vertical = row navigation, horizontal = value (build145). The dominant
         // axis wins so a diagonal push never both moves the row and changes a value.
+        if(pressed & GX_A) {
+            // Accept the row that was shown. Do not repeat a simultaneous direction on the next page.
+            stickLatch = stickXLatch = true;
+            repeatAt = repeatXAt = 0;
+            direction_ = directionX_ = 0;
+        }
         const double stick = (i.active_hands & 2) ? i.stick[1][1] : i.stick[0][1];
         const double stickX = (i.active_hands & 2) ? i.stick[1][0] : i.stick[0][0];
         if (fabs(stick) < .3)
@@ -1759,8 +2150,10 @@ class Menu
         if (fabs(stick) > .7 && fabs(stick) >= fabs(stickX) &&
             (!stickLatch || (repeatAt && now >= repeatAt) || (direction_ && direction_ != direction)))
         {
-            selected_ = (selected_ + rows() + direction) % rows();
-            ensureVisible();
+            if(!walk126(0,direction)){
+                selected_ = (selected_ + rows() + direction) % rows();
+                ensureVisible();
+            }
             repeatAt = now + (stickLatch ? .10 : .4);
             stickLatch = true;
             direction_ = direction;
@@ -1773,22 +2166,133 @@ class Menu
             directionX_ = 0;
         }
         const int directionX = stickX > 0 ? 1 : -1;
+        const gx110::Option* number116=page_>=DRIVE110&&page_<LAST110?gx110::at(settings.extra,page_-DRIVE110,selected_-(page_==SUB110?3:0)):NULL;
+        const bool repeats116=(number116&&number116->kind==1)||(page_==SUB110&&selected_==1)||
+            page_==HEIGHT||page_==MENU_COLOUR||(page_==START116&&selected_==1)||(page_==PANELS&&selected_==PN_SIZE);
         if (fabs(stickX) > .7 && fabs(stickX) > fabs(stick) &&
-            (!stickXLatch || (repeatXAt && now >= repeatXAt) || (directionX_ && directionX_ != directionX)))
+            (!stickXLatch || (repeats116 && repeatXAt && now >= repeatXAt)))
         {
             repeatXAt = now + (stickXLatch ? .10 : .4);
             stickXLatch = true;
             directionX_ = directionX;
-            if (adjust(directionX, out))
+            if (adjust(directionX, out) || walk126(directionX,0))
                 out.changed = true;
         }
         if (!(pressed & GX_A))
             return out;
         out.changed = true;
+        if(page_==OPTIONS&&aside){
+            const int row=aside;point118(row,1);return out;
+        }
+        if(page_==START116){
+            if(selected_==3){
+                apply116();guide114.home();guide114.start(settings.learn114);close();
+            }else if(selected_==4){
+                apply116();guide114.home();
+                if(!settings.learn114.mode)guide114.choose(gx_guide114::Guide::at(gx_guide114::Guide::TurnOff),settings.learn114);
+                close();
+            }else change116(1);
+            return out;
+        }
+        if(page_==FIND124){
+            const unsigned key=find124(selected_);
+            if(key>=destinations126){query124[0]=0;index126();++epoch118;return out;}
+            const Page dest=target124(key);
+            if(dest==GUIDE114)guide114.home();
+            if(dest==SUB110)out.command=SUB_FOCUS110;
+            go(dest);
+            if(directory[key].row>=0){selected_=exact126(key);ensureVisible();}
+            return out;
+        }
+        if(page_==QUICK116){
+            if(selected_<3){
+                const gx110::Prefs& a=settings.extra;
+                const int id=selected_==0?a.favA:selected_==1?a.favB:a.favC;
+                static const Page target[]={QUICK116,SUB110,HEIGHT,DRIVE110,HUD,RELOAD_SETTINGS_PAGE,MOVEMENT,FEEDBACK110,DIAG110};
+                if(id>0&&id<=8){
+                    if(id==1)out.command=SUB_FOCUS110;
+                    go(target[id]);
+                }
+            }else if(selected_==3){guide114.home();guide114.choose(gx_guide114::Guide::at(4),settings.learn114);go(GUIDE114);}
+            else if(selected_==4)welcome116();
+            else if(selected_==5){retry116=true;retryPanels116=panelFailed116;}
+            else go(OPTIONS);
+            return out;
+        }
+        if(page_==IFRUIT){
+            if(selected_==IF_BACK)go(came_[page_]);
+            else if(selected_==IF_TINT&&settings.extra.tintXR>=8)settings.extra.tintXR=0;
+            else style126(1);
+            return out;
+        }
+        if(page_==SPACE118){
+            static const Page open[]={MAP118,HUD_VISIBILITY,HUD,WRIST_BUTTONS,PANELS,SUB110};
+            if(selected_<SP_VEHICLE){
+                if(selected_==SP_SUBTITLES)out.command=SUB_FOCUS110;
+                go(open[selected_]);
+            }
+            else if(selected_==SP_VEHICLE)settings.vehiclePanels=!settings.vehiclePanels;
+            else go(came_[page_]);
+            return out;
+        }
+        if(page_==CONFIRM118){
+            if(selected_==1)out.command=confirm118;
+            go(confirm118==PANEL_SHARE116||confirm118==PANEL_RESET_ALL||confirm118==PANEL_MODEL?PANELS:MAP118);
+            return out;
+        }
+        if(page_==MAP118){
+            if(selected_==0||selected_==1)out.command=selected_?MAP_CLASS118:MAP_MODEL118;
+            else if(selected_==2){out.command=MAP_FOCUS118;go(PANELS);}
+            else if(selected_==3)out.command=PANEL_UNDO116;
+            else if(selected_==4||selected_==5){confirm118=selected_==4?MAP_COPY118:MAP_INHERIT118;go(CONFIRM118);}
+            else if(selected_==6)out.command=MAP_RESET118;
+            else if(selected_==7)settings.vehiclePanels=!settings.vehiclePanels;
+            else go(came_[page_]);
+            return out;
+        }
+        if(page_==GUIDE114){
+            if(guide114.view==gx_guide114::Guide::HOME&&gx_guide114::Guide::order(selected_)==10){go(MAP118);return out;}
+            int choice=guide114.choose(selected_,settings.learn114);
+            if(choice==1)close();
+            else if(choice==2)go(SETTINGS);
+            else if(choice==3)go(OPTIONS);
+            else go(GUIDE114);
+            return out;
+        }
+        if(page_==DIAG110){
+            if(selected_==7)go(came_[page_]);
+            else {
+                static const decltype(CAPTURE110) actions[]={CAPTURE110,TRACE_DRIVE,TRACE_VIEW,TRACE_STORY,TRACE_MARK,TRACE_STOP,BURST114};
+                if(selected_<7){out.command=actions[selected_];close();}
+            }
+            return out;
+        }
+        if(page_>=DRIVE110&&page_<LAST110){
+            const int group=page_-DRIVE110;
+            if(selected_+1==total())go(came_[page_]);
+            else if(selected_+2==total()){gx110::reset(settings.extra,group);
+                if(page_==SUB110){
+                    if(!gx_ui_visibility::enabled(settings.visibility,gx_ui_element::Subtitles))
+                        gx_ui_visibility::toggle(settings.visibility,gx_ui_element::Subtitles);
+                    out.command=SUB_RESET110;
+                }
+                go(page_);}
+            else if(page_==SUB110&&selected_<3){
+                if(selected_==0)gx_ui_visibility::toggle(settings.visibility,gx_ui_element::Subtitles);
+                else if(selected_==1){out.command=SUB_SIZE110;out.vehicle=1;}
+                else out.command=SUB_MOVE110;
+            }
+            else gx110::change(settings.extra,group,selected_-(page_==SUB110?3:0),1,true);
+            return out;
+        }
         if (page_ == OPTIONS)
         {
             switch (selected_)
             {
+            case menyoo_vr::RootHud118:go(SPACE118);break;
+            case menyoo_vr::RootShort116:go(QUICK116);break;
+            case menyoo_vr::RootGuide114:
+                guide114.home();go(GUIDE114);break;
             case menyoo_vr::RootTrainer:
                 go(TRAINER);
                 break;
@@ -1838,7 +2342,7 @@ class Menu
                 go(BUTTON_SETTINGS_PAGE);
                 break; // build165 item 13
             case S_HUD:
-                go(HUD);
+                go(SPACE118);
                 break;
             case S_PHYSICS:
                 go(PHYSICS);
@@ -1861,6 +2365,8 @@ class Menu
             case S_CAMERA:
                 go(CAMERA_SETTINGS_PAGE);
                 break;
+            case S_DIAG110: go(DIAG110);break;
+            case S_MORE110: {more110(SUB110);out.command=SUB_FOCUS110;}break;
             case S_BACK:
                 go(OPTIONS);
                 break;
@@ -1868,7 +2374,8 @@ class Menu
         }
         else if (page_ == CAMERA_SETTINGS_PAGE)
         {
-            if (selected_ == CM_CUTSCENES)
+            if (selected_ == CM_MORE110) {more110(SUB110);out.command=SUB_FOCUS110;}
+            else if (selected_ == CM_CUTSCENES)
                 settings.cutsceneView = settings.cutsceneView ? 0 : 1;
             else if (selected_ == CM_NATIVE)
                 out.command = VIEW_GAME; // the action this row replaced in Settings
@@ -1877,7 +2384,8 @@ class Menu
         }
         else if (page_ == MOVEMENT)
         { // build165 item 12: same turning behaviour as the old Settings rows
-            if (selected_ == MV_TURN)
+            if (selected_ == MV_MORE110) more110(MOVE110);
+            else if (selected_ == MV_TURN)
                 settings.smooth = !settings.smooth;
             else if (selected_ == MV_TURN_RATE)
             {
@@ -1890,6 +2398,8 @@ class Menu
                 settings.moveDirection = settings.moveDirection ? 0 : 1;
             else if (selected_ == MV_PARACHUTE)
                 go(PARACHUTE_SETTINGS_PAGE);
+            else if (selected_ == MV_JUMP108)settings.stickJump108=!settings.stickJump108;
+            else if (selected_ == MV_BIKE_JUMP108){for(int attempt108=0;attempt108<gx_move108::SourceCount;++attempt108){settings.bicycleJump108=(settings.bicycleJump108+1)%gx_move108::SourceCount;if(gx_move108::allowedBike(settings.bicycleJump108,settings.actionBindings,settings.buttonMap[gx_button_map::VEHICLE]))break;}}
             else if (selected_ == MV_HEAD_FADE)
                 settings.headFade = !settings.headFade; // build167 item 4
             else
@@ -1953,6 +2463,7 @@ class Menu
                 settings.nativeFrameLimiter = !settings.nativeFrameLimiter;
             else if (selected_ == IM_QUALITY)
                 go(QUALITY);
+            else if (selected_ == IM_DETAIL110) more110(DETAIL110);
             else if (selected_ == IM_NEURAL)
                 go(GRAPHICS_NEURAL); // 167-neural B5
             else if (selected_ == IM_DAMAGE)
@@ -1976,7 +2487,8 @@ class Menu
         }
         else if (page_ == VEHICLE_SETTINGS)
         { // build163
-            if (selected_ == VS_STEERING)
+            if (selected_ == VS_MORE110) more110(DRIVE110);
+            else if (selected_ == VS_STEERING)
                 settings.steering = !settings.steering;
             else if (selected_ == VS_RADIO)
                 settings.newRadio = !settings.newRadio;
@@ -2039,7 +2551,10 @@ class Menu
         }
         else if (page_ == WEAPON_SETTINGS_PAGE)
         { // build149: A toggles/cycles too (Left/Right in adjust)
-            if (selected_ == W_SUPPORT_GRIP)
+            if(selected_==W_ZOOM110)gx110::change(settings.extra,5,0,1,true);
+            else if (selected_ == W_AIM_STABILITY108)
+                settings.aimStability108 = settings.aimStability108>=100?0:(settings.aimStability108>95?100:settings.aimStability108+5);
+            else if (selected_ == W_SUPPORT_GRIP)
                 settings.supportGrip = settings.supportGrip ? 0 : 1;
             else if (selected_ == W_RECOIL)
                 settings.recoil =
@@ -2078,15 +2593,15 @@ class Menu
         else if (page_ == MENU_APPEARANCE)
         {
             if (selected_ == 0)
-                settings.appearance.language = settings.appearance.language == menyoo_vr::English
-                                                   ? menyoo_vr::Spanish
-                                                   : menyoo_vr::English;
+                settings.appearance.language = menyoo_vr::nextLanguage(settings.appearance.language);
             else if (selected_ == 1)
-                go(MENU_COLOURS);
+                go(IFRUIT);
             else if (selected_ == 2)
+                go(MENU_COLOURS);
+            else if (selected_ == 3)
                 menyoo_vr::resetAppearance(settings.appearance);
             else
-                go(SETTINGS);
+                go(came_[page_]);
         }
         else if (page_ == MENU_COLOURS)
         {
@@ -2107,7 +2622,9 @@ class Menu
         }
         else if (page_ == HUD)
         {
-            if (selected_ == H_WRIST)
+            if (selected_ == H_BACK)
+                go(came_[page_]);
+            else if (selected_ == H_WRIST)
                 settings.wrist = !settings.wrist;
             else if (selected_ == H_INDICATORS)
                 settings.contextIndicators = !settings.contextIndicators;
@@ -2117,14 +2634,7 @@ class Menu
                 settings.hideHudAim = !settings.hideHudAim;
             else if (selected_ == H_WRIST_CALIBRATION)
                 go(WRIST_CALIBRATION);
-            else if (selected_ == H_VISIBILITY)
-                go(HUD_VISIBILITY);
-            else if (selected_ == H_PANELS)
-                go(PANELS); // build167 items 1/2
-            else if (selected_ == H_BUTTONS)
-                go(WRIST_BUTTONS); // build167 item 3
-            else if (selected_ == H_BACK)
-                go(SETTINGS); // H_MENU_SIZE163 / H_PAUSE_SIZE use Left/Right
+            // H_MENU_SIZE163 / H_PAUSE_SIZE use Left/Right
         }
         else if (page_ == HUD_VISIBILITY)
         {
@@ -2221,7 +2731,6 @@ class Menu
         { // build165 item 17: Left/Right changes a value row
             if (selected_ == AD_RESET)
             {
-                settings.legsCrouchCm = 30;
                 settings.strikeSpeedPercent = 100;
             }
             else if (selected_ == AD_BACK)
@@ -2243,11 +2752,14 @@ class Menu
         { // build167 items 1/2: actions are commands for the panel glue
             const Command cmds[PN_COUNT] = {
                 PANEL_MOVE,  NONE, NONE,        PANEL_FACE,      NONE, PANEL_COPY, PANEL_PASTE,
-                PANEL_MODEL, NONE, PANEL_RESET, PANEL_RESET_ALL, NONE};
+                PANEL_MODEL, NONE, PANEL_RESET, PANEL_RESET_ALL, PANEL_SHARE116, PANEL_UNDO116, NONE};
             if (selected_ == PN_VEHICLE)
                 settings.vehiclePanels = !settings.vehiclePanels;
             else if (selected_ == PN_BACK)
                 go(HUD);
+            else if(selected_==PN_RESET_ALL||selected_==PN_SHARE116||selected_==PN_MODEL){
+                confirm118=cmds[selected_];go(CONFIRM118);
+            }
             else if (selected_ < PN_COUNT)
                 out.command = cmds[selected_];
         }
@@ -2282,7 +2794,8 @@ class Menu
         }
         else if (page_ == HAPTICS)
         {
-            if (selected_ == HA_PERCENT)
+            if (selected_ == HA_MORE110) more110(FEEDBACK110);
+            else if (selected_ == HA_PERCENT)
                 settings.hapticPercent = listStep(settings.hapticPercent, HAPTIC_VALUES, 3, 1, true);
             else if (selected_ == HA_DRIVING)
                 settings.drivingRumble = !settings.drivingRumble;

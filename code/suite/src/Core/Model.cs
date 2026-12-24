@@ -14,7 +14,7 @@ namespace GtavxrSuite {
         public string settings_mode {get;set;}                // "legacy-repo": native reads the repo vr-settings.ini; "suite" (2.4.0): this
                                                               // session's copy of the profile's file, named by GTAVXR_VR_SETTINGS
         public string display {get;set;}                      // "windowed1920x1080_stereo0"
-        public string residual {get;set;}                     // "exact-one-thread": known source-build exit residue
+        public string residual {get;set;}                     // "exact-one-thread": known exit residue
     }
     // 167-neural: the EXE/bridge read the player's DLSS folder from dlss_dir_env and the profile's choice from vr-settings [Graphics].
     public class NeuralContract {
@@ -35,6 +35,7 @@ namespace GtavxrSuite {
         public string added_utc {get;set;}
         public List<string> notes {get;set;}
         public List<string> notes_en {get;set;}     // the same notes in English (null = only one language)
+        public List<string> notes_pt {get;set;}     // and in Portuguese
         public string source_name {get;set;}    // repository release name
         public string source_sha256 {get;set;}
         public bool embedded_release {get;set;}
@@ -65,8 +66,8 @@ namespace GtavxrSuite {
             return id!=null&&id.StartsWith(prefix,StringComparison.Ordinal)
                 ? id.Substring(prefix.Length).Replace('-','.') : Title("en");
         }
-        public List<string> Notes(string lang){return lang=="en"&&notes_en!=null&&notes_en.Count>0?notes_en:notes;}
-        public string Title(string lang){return lang=="en"&&!String.IsNullOrEmpty(title_en)?title_en:title;}
+        public List<string> Notes(string lang){return lang=="pt"&&notes_pt!=null&&notes_pt.Count>0?notes_pt:lang!="es"&&notes_en!=null&&notes_en.Count>0?notes_en:notes;}
+        public string Title(string lang){return lang!="es"&&!String.IsNullOrEmpty(title_en)?title_en:title;}
     }
 
     // ---------- Mods ----------
@@ -153,7 +154,7 @@ namespace GtavxrSuite {
         public string Option(string key,string def){string v;return options!=null&&options.TryGetValue(key,out v)&&v!=null?v:def;}
     }
     // A copy of a profile's saves + VR settings: history entries and the test profile's starting point.
-    public class ProfileCopy { public bool story_user_only {get;set;} public string schema {get;set;} public string tag {get;set;} public string utc {get;set;} public List<SaveFileRef> user {get;set;} public bool has_vr_settings {get;set;} public string imported_save_account {get;set;} public string story_start {get;set;} }
+    public class ProfileCopy { public string vr_hash {get;set;} public bool story_user_only {get;set;} public string schema {get;set;} public string tag {get;set;} public string utc {get;set;} public List<SaveFileRef> user {get;set;} public bool has_vr_settings {get;set;} public string imported_save_account {get;set;} public string story_start {get;set;} }
 
     public sealed class Library {
         private readonly Env env;
@@ -221,21 +222,49 @@ namespace GtavxrSuite {
             KeepCopy(p,where,tag,EmbeddedRelease.UsesStoryData(p.version));
         }
 
+        static void SafeCopyTree(string dir){
+            SafeFs.NoLinks(dir);
+            foreach(string item in Directory.EnumerateFileSystemEntries(dir)){
+                SafeFs.NoLinks(item);
+                if(Directory.Exists(item))SafeCopyTree(item);
+            }
+        }
+        static void ResumeCopy(string dir){
+            string old=dir+".previous";
+            SafeFs.NoLinks(dir);SafeFs.NoLinks(old);
+            if(!Directory.Exists(dir)&&Directory.Exists(old))DirectoryCommit.Move(old,dir);
+        }
         internal void KeepCopy(Profile p,string where,string tag,bool storyOnly){
             string dir=CopyDir(p.id,where);
             var files=p.user??new List<SaveFileRef>();
             if(storyOnly)files=files.Where(f=>UserTree.IsStoryData(f.relative)).ToList();
             SafeFs.Budget(dir,files.Sum(f=>f.bytes));
-            if(Directory.Exists(dir))Directory.Delete(dir,true);
-            string tmp=dir+".tmp";if(Directory.Exists(tmp))Directory.Delete(tmp,true);
+            ResumeCopy(dir);
+            string tmp=dir+".new-"+Guid.NewGuid().ToString("N"),old=dir+".previous";
+            string ini=VrSettingsFile(p.id);
+            if(p.has_vr_settings&&!File.Exists(ini))throw new InvalidDataException("COPY_INCOMPLETE");
+            string digest=p.has_vr_settings?SafeFs.Hash(ini):null;
+            SafeFs.NoLinks(tmp);
             Directory.CreateDirectory(tmp);
+            try{
             UserTree.CopyInto(UserDir(p.id),files,Path.Combine(tmp,"user"));
-            bool vr=p.has_vr_settings&&File.Exists(VrSettingsFile(p.id));
-            if(vr)File.Copy(VrSettingsFile(p.id),Path.Combine(tmp,"vr-settings.ini"));
-            Json.Atomic(Path.Combine(tmp,"copy.json"),new ProfileCopy{schema="gtavxr-suite2-profile-copy-v1",tag=tag,utc=DateTime.UtcNow.ToString("o"),user=files,story_user_only=storyOnly,has_vr_settings=vr,imported_save_account=p.imported_save_account,story_start=p.story_start});
-            Directory.Move(tmp,dir);
+            UserTree.Verify(Path.Combine(tmp,"user"),files);
+            bool vr=p.has_vr_settings;
+            if(vr){
+                string next=Path.Combine(tmp,"vr-settings.ini");
+                File.Copy(ini,next);
+                if(SafeFs.Hash(next)!=digest)throw new InvalidDataException("COPY_INCOMPLETE");
+            }
+            Json.Atomic(Path.Combine(tmp,"copy.json"),new ProfileCopy{vr_hash=digest,schema="gtavxr-suite2-profile-copy-v1",tag=tag,utc=DateTime.UtcNow.ToString("o"),user=files,story_user_only=storyOnly,has_vr_settings=vr,imported_save_account=p.imported_save_account,story_start=p.story_start});
+            if(Directory.Exists(old)){SafeCopyTree(old);Directory.Delete(old,true);}
+            if(Directory.Exists(dir))DirectoryCommit.Move(dir,old);
+            try{DirectoryCommit.Move(tmp,dir);}
+            catch{ResumeCopy(dir);throw;}
+            if(Directory.Exists(old)){SafeCopyTree(old);Directory.Delete(old,true);}
+            }finally{if(Directory.Exists(tmp)){SafeCopyTree(tmp);Directory.Delete(tmp,true);}}
         }
         public ProfileCopy ReadCopy(string id,string where){
+            ResumeCopy(CopyDir(id,where));
             string f=SafeFs.Under(CopyDir(id,where),"copy.json");
             if(!File.Exists(f))return null;var c=Json.Read<ProfileCopy>(f);
             return c.schema=="gtavxr-suite2-profile-copy-v1"?c:null;
@@ -248,14 +277,23 @@ namespace GtavxrSuite {
             bool storyOnly=c.story_user_only||EmbeddedRelease.UsesStoryData(p.version);
             var files=storyOnly?c.user.Where(f=>UserTree.IsStoryData(f.relative)).ToList():c.user;
             UserTree.Verify(src,files);
+            string vr=SafeFs.Under(CopyDir(id,where),"vr-settings.ini");
+            byte[] savedSettings=null;
+            if(c.has_vr_settings){
+                if(!File.Exists(vr))throw new InvalidDataException("COPY_INCOMPLETE");
+                using(var locked=new FileStream(vr,FileMode.Open,FileAccess.Read,FileShare.Read)){
+                    if(c.vr_hash!=null&&SafeFs.Hash(vr)!=c.vr_hash)throw new InvalidDataException("COPY_INCOMPLETE");
+                    savedSettings=File.ReadAllBytes(vr);
+                }
+            }
+            if(File.Exists(VrSettingsFile(id)))using(File.Open(VrSettingsFile(id),FileMode.Open,FileAccess.ReadWrite,FileShare.None)){}
             KeepCopy(p,"history/"+historyTag,historyTag,storyOnly);
             UserTree.Mirror(src,files,UserDir(id),storyOnly);UserTree.Verify(UserDir(id),files);
             if(storyOnly)files.AddRange(p.user.Where(f=>!UserTree.IsStoryData(f.relative)));
             p.user=files;
             p.imported_save_account=c.imported_save_account;
             p.story_start=c.story_start;
-            string vr=SafeFs.Under(CopyDir(id,where),"vr-settings.ini");
-            if(c.has_vr_settings&&File.Exists(vr)){File.Copy(vr,VrSettingsFile(id),true);p.has_vr_settings=true;}
+            if(c.has_vr_settings){File.WriteAllBytes(VrSettingsFile(id),savedSettings);p.has_vr_settings=true;}
             else{if(File.Exists(VrSettingsFile(id)))File.Delete(VrSettingsFile(id));p.has_vr_settings=false;}
             SaveProfile(p);PruneHistory(id,6);
         }
@@ -272,7 +310,7 @@ namespace GtavxrSuite {
         // Profiles are never destroyed outright: they move to a recycle folder that can be restored by hand.
         public void DeleteProfile(string id){
             string d=ProfileDir(id),bin=env.Dir("recycle");
-            Directory.Move(d,Path.Combine(bin,id+"-"+DateTime.UtcNow.ToString("yyyyMMddTHHmmss")));
+            DirectoryCommit.Move(d,Path.Combine(bin,id+"-"+DateTime.UtcNow.ToString("yyyyMMddTHHmmss")));
         }
     }
 }

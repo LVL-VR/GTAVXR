@@ -21,7 +21,7 @@ inline std::string visibleName(const std::string&original){
  // Branding must not falsely attribute upstream authors/donations to GTAVXR.
  replaceFolded(text,"Support Menyoo on Patreon","Support the original trainer's maintainers");
  replaceFolded(text,"Menyoo Customs","Los Santos Customs");
- if(findFolded(text,"menyoo")==0&&text.size()==6)return "Trainer";
+ if(findFolded(text,"menyoo")==0&&text.size()==6)return "Cheat Menu";
  replaceFolded(text,"Menyoo","GTAVXR");return text;
 }
 }

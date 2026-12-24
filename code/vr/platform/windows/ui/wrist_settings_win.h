@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../core/menu/settings_file.h"
 #include <windows.h>
 #include <stdio.h>
 #include "../../../core/ui/wrist_calibration.h"
@@ -62,6 +63,6 @@ inline bool save(const char* path, const GxWristProfiles& p)
     section[used] = 0;
     // One section replacement, not fourteen partial independent key updates.
     // Every unrelated VR/hand/weapon/vehicle section is retained by the INI API.
-    return WritePrivateProfileSectionA("WristHUD1", section, path) != 0;
+    return gx_settings_file::writeSection("WristHUD1", section, path) != 0;
 }
 }

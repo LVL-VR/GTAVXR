@@ -287,7 +287,7 @@ namespace GtavxrSuite {
             string handover=SafeFs.Under(env.DataRoot,"release-migration-handover.json");
             foreach(var bad in new object[]{
                 new{from="gtavxr-1-0-4",game=SafeFs.Root(env.GameDir)+"-elsewhere",carried=new[]{new{id="gtavxr-1-0-2",embedded_release=true}}},
-                new{from="gtavxr-1-0-4",game=SafeFs.Root(env.GameDir),carried=new[]{new{id="gtavxr-1-0-9",embedded_release=true}}},
+                new{from="gtavxr-1-0-4",game=SafeFs.Root(env.GameDir),carried=new[]{new{id="gtavxr-1-1-1",embedded_release=true}}},
                 new{from="gtavxr-1-0-4",game=SafeFs.Root(env.GameDir),carried=new[]{new{id="gtavxr-1-0-2",embedded_release=false}}}}){
                 Json.Atomic(handover,bad);byte[] before=File.ReadAllBytes(handover);
                 try{new ReleaseMigration(env).ResolvePending(next.id,next.source_sha256);throw new Exception("accepted a foreign handover");}
@@ -299,7 +299,7 @@ namespace GtavxrSuite {
         static void RejectedJournal(string root,string kind) {
             var s=Interrupted(root);
             if(kind=="newer"){
-                var data=Json.Read<Dictionary<string,object>>(s.journal);data["target"]="gtavxr-1-0-9";Json.Atomic(s.journal,data);
+                var data=Json.Read<Dictionary<string,object>>(s.journal);data["target"]="gtavxr-1-1-1";Json.Atomic(s.journal,data);
             }else if(kind=="folder"){
                 var data=Json.Read<Dictionary<string,object>>(s.journal);data["game"]=s.env.GameDir+"-elsewhere";Json.Atomic(s.journal,data);
             }else if(kind=="corrupt")File.WriteAllText(s.journal,"{\"target\":");
@@ -309,7 +309,7 @@ namespace GtavxrSuite {
             }
             byte[] before=File.ReadAllBytes(s.journal);
             try{new ReleaseMigration(s.env).ResolvePending(s.next.id,s.next.source_sha256);throw new Exception("accepted "+kind+" journal");}
-            catch(InvalidOperationException error){Check((kind=="newer"&&error.Message.Contains("1.0.9"))||(kind=="folder"&&error.Message.Contains("-elsewhere")),"stop for "+kind+": "+error.Message);}
+            catch(InvalidOperationException error){Check((kind=="newer"&&error.Message.Contains("1.1.1"))||(kind=="folder"&&error.Message.Contains("-elsewhere")),"stop for "+kind+": "+error.Message);}
             catch(InvalidDataException error){Check(kind=="corrupt"||kind=="profile","data stop for "+kind+": "+error.Message);}
             Check(File.ReadAllBytes(s.journal).SequenceEqual(before)&&!Directory.EnumerateFiles(s.env.Dir("reports"),"release-migration-*").Any(),
                   kind+": the journal stays exactly where it was");
@@ -601,7 +601,12 @@ namespace GtavxrSuite {
             string fixture=Path.GetFileName(root).ToUpperInvariant();
             string source;
             switch(fixture){
+                case "FIXTURE-LOCAL-108":source="gtavxr-1-0-8";break;
+                case "FIXTURE-LOCAL-109":source="gtavxr-1-0-9";break;
+                case "FIXTURE-LOCAL-106":source="gtavxr-1-0-6";break;
+                case "FIXTURE-LOCAL-107":source="gtavxr-1-0-7";break;
                 case "FIXTURE-PUBLIC-100":source=EmbeddedRelease.PreviousVersionId;break;
+                case "FIXTURE-PUBLIC-105":source=EmbeddedRelease.Release105Id;break;
                 case "FIXTURE-PUBLIC-102":source=EmbeddedRelease.Release102Id;break;
                 case "FIXTURE-HUD-103":source=EmbeddedRelease.Release103Id;break;
                 case "FIXTURE-CANDIDATE-103":source=EmbeddedRelease.Release103Id;break;
@@ -622,9 +627,14 @@ namespace GtavxrSuite {
             var oldVersion=store.Version(source);
             var sameVersion=source==EmbeddedRelease.VersionId;
             // Profiles of a release with VR action remaps (1.0.4 and this release) keep them byte for byte across the update.
-            var keepsRemaps=sameVersion||source==EmbeddedRelease.Release104Id;
+            var keepsRemaps=sameVersion||source=="gtavxr-1-0-8"||source=="gtavxr-1-0-9"||source=="gtavxr-1-0-6"||source=="gtavxr-1-0-7"||source==EmbeddedRelease.Release104Id||source==EmbeddedRelease.Release105Id;
             var oldImage=oldVersion.files.Single(f=>f.path==oldVersion.launch.exe).sha256;
-            var oldBridge=oldVersion.runtime.Single(f=>f.path=="gtavxr_native_openxr.dll").sha256;
+            // Release candidates can share a version ID with a different bridge or game.
+            // Pin the result to the incoming embedded manifest, independent of the installed state.
+            var expectedRelease=new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength=1024*1024 }
+                .Deserialize<EmbeddedManifest>(System.Text.Encoding.UTF8.GetString(EmbeddedRelease.Descriptor(CancellationToken.None)));
+            var expectedBridge=expectedRelease.entries.Single(f=>f.kind=="runtime"&&f.path=="gtavxr_native_openxr.dll");
+            var oldBridge=oldVersion.runtime.Single(f=>f.path==expectedBridge.path).sha256;
             var previousMonitor=oldVersion.runtime.SingleOrDefault(f=>f.path=="native_fault_monitor.exe");
             if(sameVersion)Check((previousMonitor!=null)==(fixture=="FIXTURE-R4"),"source monitor matches fixture");
             var before=store.Profiles().ToList();
@@ -689,7 +699,10 @@ namespace GtavxrSuite {
             var installed=store.Version(EmbeddedRelease.VersionId);
             var currentImage=installed.files.Single(f=>f.path==installed.launch.exe);
             var currentBridge=installed.runtime.Single(f=>f.path=="gtavxr_native_openxr.dll");
-            Check(currentImage.sha256!=oldImage&&(sameVersion?currentBridge.sha256==oldBridge:currentBridge.sha256!=oldBridge)&&
+            Check(expectedRelease.id==installed.id&&currentImage.sha256==expectedRelease.target.sha256&&
+                  currentImage.bytes==expectedRelease.target.bytes&&currentBridge.sha256==expectedBridge.sha256&&
+                  currentBridge.bytes==expectedBridge.bytes&&
+                  (oldImage!=currentImage.sha256||oldBridge!=currentBridge.sha256)&&
                   SafeFs.Hash(SafeFs.Under(env.GameDir,currentImage.path))==currentImage.sha256&&
                   SafeFs.Hash(SafeFs.Under(library,"runtime/"+installed.id+"/"+currentBridge.path))==currentBridge.sha256,
                   "new game and expected bridge bytes verified");

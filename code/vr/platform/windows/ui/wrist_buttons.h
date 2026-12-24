@@ -33,7 +33,7 @@ enum
     Width = COLUMNS * CELL_W,
     Height = 3 * CELL_H
 };
-inline const wchar_t* label(unsigned a, bool es)
+inline const wchar_t* label(unsigned a, bool es,bool pt=false)
 {
     static const wchar_t* const en[ACTION_COUNT] = {
         L"",        L"Phone",         L"Map / pause", L"Camera",       L"Recenter",
@@ -48,7 +48,8 @@ inline const wchar_t* label(unsigned a, bool es)
                                                     L"Reparar",
                                                     L"Quitar b\u00fasqueda",
                                                     L"Curar"};
-    return a < ACTION_COUNT ? (es ? sp[a] : en[a]) : L"";
+    static const wchar_t* const br[ACTION_COUNT]={L"",L"Telefone",L"Mapa / pausa",L"Camera",L"Recentralizar",L"Menu VR",L"Acoes rapidas",L"Reparar",L"Limpar busca",L"Curar"};
+    return a < ACTION_COUNT ? (pt?br[a]:es ? sp[a] : en[a]) : L"";
 }
 inline const char* labelUtf8(unsigned a, bool es)
 {
@@ -104,17 +105,18 @@ inline int hit(unsigned n, double w, double x, double y)
         return -1;
     const unsigned col = (unsigned)((x + w / 2) / w * COLUMNS), row = (unsigned)((h / 2 - y) / h * rows(n));
     const unsigned i = (row < rows(n) ? row : rows(n) - 1) * COLUMNS + (col < COLUMNS ? col : COLUMNS - 1);
-    return i < n ? (int)i : -1;
+    const double px=(x/w+.5)*Width-col*CELL_W,py=(.5-y/h)*rows(n)*CELL_H-row*CELL_H;
+    return i<n&&col<COLUMNS&&row<rows(n)&&px>=6&&px<CELL_W-6&&py>=6&&py<CELL_H-6?(int)i:-1;
 }
 // A poke: the fingertip crosses the panel plane (z from in front to behind) inside a button; re-armed 2 cm in front.
 struct Poke
 {
     bool armed;
     int hover;
-    Poke() : armed(true), hover(-1) {}
+    Poke() : armed(false), hover(-1) {}
     void reset()
     {
-        armed = true;
+        armed = false;
         hover = -1;
     }
     int update(unsigned n, double w, double x, double y, double z)
@@ -213,7 +215,7 @@ class Bitmap
         return true;
     }
     // straight-alpha BGRA, transparent outside the buttons; hover = lighter button
-    bool paint(const int* actions, unsigned n, int hover, bool es)
+    bool paint(const int* actions, unsigned n, int hover, bool es,bool pt=false)
     {
         if (!prepare() || n > SLOTS)
             return false;
@@ -235,7 +237,7 @@ class Bitmap
             RECT text = cell;
             text.top += 5;
             if (ok)
-                ok = DrawTextW(dc_, label((unsigned)actions[i], es), -1, &text,
+                ok = DrawTextW(dc_, label((unsigned)actions[i], es,pt), -1, &text,
                                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX) > 0;
         }
         SetBkMode(dc_, previousMode);

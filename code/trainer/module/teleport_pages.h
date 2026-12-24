@@ -13,6 +13,7 @@ class TeleportPages {
  // Waypoint / Mission Objective / Map Blips (curtis TeleMethods.cpp, Teleport_Submenus.cpp Sub_BlipList). Blips are
  // enumerated with the ORIGINAL GET_FIRST/NEXT_BLIP_INFO_ID natives instead of Menyoo's retail GTAmemory blip pool.
  struct Blip {int sprite,colour;tw::V3 at;};std::vector<Blip>blips_;int blipsAt_;
+ TeleportState owner115_;int actor115_,target115_;
  int waypointStep_,waypointAt_;float waypointX_,waypointY_,waypointZ_;
  static const char*blipName(int sprite){size_t lo=0,hi=sizeof(blips::NAMES)/sizeof(blips::NAMES[0]);
   while(lo<hi){const size_t mid=(lo+hi)/2;if(blips::NAMES[mid].sprite<sprite)lo=mid+1;else hi=mid;}
@@ -35,10 +36,15 @@ class TeleportPages {
   tw::notify("No mission objective blip found.");return true;
  }
  bool waypoint(){
+  suspend();
   if(!sn::IS_WAYPOINT_ACTIVE()){tw::notify("~r~Error:~s~ No Waypoint set.");return true;}
   const tw::V3 at=sn::GET_BLIP_INFO_ID_COORD(sn::GET_FIRST_BLIP_INFO_ID(blips::IconWaypoint));
-  waypointX_=at.x;waypointY_=at.y;waypointZ_=at.z;float z=0;if(sn::GET_GROUND_Z_FOR_3D_COORD(tw::v3(at.x,at.y,810.f),&z,false,false))waypointZ_=z;
-  waypointStep_=1;waypointAt_=tw::timer();return actions_->coordinates(waypointX_,waypointY_,height(0));
+  if(!actions_->owner115(owner115_,actor115_,target115_))return false;
+  waypointX_=at.x;waypointY_=at.y;waypointZ_=at.z;float z=0;
+  if(sn::GET_GROUND_Z_FOR_3D_COORD(tw::v3(at.x,at.y,810.f),&z,false,false))
+   return actions_->coordinates(at.x,at.y,z);
+  if(!actions_->coordinates(waypointX_,waypointY_,height(0)))return false;
+  waypointStep_=1;waypointAt_=tw::timer();return true;
  }
  static void unavailable(Transport&m){m.rows.back().enabled=false;m.description("Native interior configuration pending; no teleport was performed.");}
  bool locations(Transport&m,const std::vector<sub::TeleportLocations_catind::TeleLocation>&list){bool ok=true;
@@ -80,11 +86,18 @@ public:
  }
  // Menyoo ToWaypoint height ladder: SET_ENTITY_COORDS at each height, WAIT(100), probe ground; one step per UPDATE.
  bool tick(){
-  if(!waypointStep_)return true;const int now=tw::timer();if(now-waypointAt_<100)return true;
+  if(!waypointStep_)return true;const int now=tw::timer();if(unsigned(now)-unsigned(waypointAt_)<100u)return true;
+  TeleportState state={};int actor=0,target=0;
+  if(!actions_->owner115(state,actor,target)||actor!=actor115_||target!=target115_||
+     state.epoch!=owner115_.epoch||state.model!=owner115_.model||state.vehicle!=owner115_.vehicle||
+     !sn::IS_WAYPOINT_ACTIVE()){suspend();return false;}
+  const tw::V3 goal=sn::GET_BLIP_INFO_ID_COORD(sn::GET_FIRST_BLIP_INFO_ID(blips::IconWaypoint));
+  if(goal.x!=waypointX_||goal.y!=waypointY_){suspend();return false;}
   float z=0;const int i=waypointStep_-1;
   if(sn::GET_GROUND_Z_FOR_3D_COORD(tw::v3(waypointX_,waypointY_,height(i)),&z,false,false)){waypointStep_=0;return actions_->coordinates(waypointX_,waypointY_,z);}
   if(waypointStep_>=18){waypointStep_=0;return actions_->coordinates(waypointX_,waypointY_,waypointZ_);}
-  waypointAt_=now;++waypointStep_;return actions_->coordinates(waypointX_,waypointY_,height(waypointStep_-1));
+  if(!actions_->coordinates(waypointX_,waypointY_,height(waypointStep_))){suspend();return false;}
+  waypointAt_=now;++waypointStep_;return true;
  }
  void suspend(){waypointStep_=0;}
  bool custom(Transport&m){m.setTitle("Custom Coordinates");

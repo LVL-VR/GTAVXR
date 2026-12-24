@@ -26,6 +26,7 @@ public:
   return call(SourceHostTeleportRead,&arg,1,r)&&state.size==sizeof(state)&&state.epoch&&finite(state.x,state.y,state.z);
  }
  static bool finite(float x,float y,float z){return _finite(x)&&_finite(y)&&_finite(z);}
+ bool owner115(TeleportState& state,int& ped,int& target){return current(state)&&entity(ped,target);}
  bool coordinates(float x,float y,float z){
   if(!finite(x,y,z))return false;TeleportState state={};if(!current(state))return false;
   int ped=0,target=0;if(!entity(ped,target))return false;

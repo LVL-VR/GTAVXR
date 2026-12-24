@@ -115,7 +115,7 @@ struct Output
 class Machine
 {
     bool started_, closed_, unlatched_, ejectedOpen_, cocked_, heldGrab_, heldHammer_, gripDown_,
-        gripNeutral_, triggerDown_, sawReload_, thumbDown_;
+        gripNeutral_, triggerDown_, sawReload_, thumbDown_, waitTriggerRelease_;
     // build160 B (worn 159 log: flare gun open/close sounds alternating every 15-78 ms, 19 times): closing engages the latch, as on
     // a real break action / crane and in H3VR; it opens again only after A is released and pressed again (relatch_)
     bool relatch_;
@@ -141,6 +141,7 @@ class Machine
         unlatched_ = ejectedOpen_ = cocked_ = heldGrab_ = heldHammer_ = gripDown_ = gripNeutral_ =
             sawReload_ = thumbDown_ = false;
         triggerDown_ = true;
+        waitTriggerRelease_ = false;
         open01_ = 0;
         ownedAt_ = roundAt_ = entry_ = 0;
         weapon_ = 0;
@@ -521,7 +522,12 @@ class Machine
         o.cocked = cocked_;
         o.heldGrab = heldGrab_;
         o.heldHammer = heldHammer_;
-        o.blockFire = !canFire && !i.nativeReloading;
+        // A press made while the gun could not fire never becomes a shot when the reload ends: let go and press again.
+        if (!i.triggerPull || i.nativeReloading)
+            waitTriggerRelease_ = false;
+        else if (!canFire)
+            waitTriggerRelease_ = true;
+        o.blockFire = (!canFire || waitTriggerRelease_) && !i.nativeReloading;
         for (int k = 0; k < MAX_CHAMBERS; ++k)
             o.chamber[k] = ch_[k];
         o.round = round_;

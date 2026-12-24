@@ -19,7 +19,7 @@ struct GxEyeChainConfig {
     uint32_t render_width, render_height;          
     uint32_t output_width, output_height;         // swapchain size (= GxConfig)
     uint32_t upscale, neural, neural_intensity;   // gx_eye_chain::Upscale, 0/1, 0..100
-    uint32_t reserved;
+    uint32_t reserved; // 0 configure; 1 acknowledge native fallback BETWEEN frames, render=output, SR/NR=0
     const wchar_t* dlss_dir;                      // the player's DLSS model folder (SR model, optionally NR); the Suite finds it
     const wchar_t* forwarder_dir;                 // folder with our two NGX forwarder copies (the bridge folder)
 };
@@ -27,7 +27,7 @@ struct GxEyeChainConfig {
 // CAMERA-RELATIVE: "rel" = world position minus this eye's camera position in THIS pair. Both current and previous composites
 // use that same origin, so depth -> rel -> previous clip keeps float precision thousands of metres from the map origin.
 struct GxEyeGuides {
-    uint32_t size, version, eye, reset;           // sizeof, 1, 0/1, 1 = history invalid (cut, first, gap)
+    uint32_t size, version, eye, reset;           // sizeof, 1, 0/1, bit 0 = history invalid (cut, first, gap), bit 1 = sharper windscreen
     uint64_t frame, generation;
     float clip_from_rel[16];                      // Projection * View * Translate(camera) of this eye, WITHOUT jitter (column-major)
     float rel_from_clip[16];                      // its inverse

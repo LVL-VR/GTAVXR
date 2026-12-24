@@ -20,7 +20,8 @@ namespace GtavxrSuite {
         // 2: gameconfig pools limited to what GTAVXR's EXE takes (ContentBuilder.ClampPools); a profile built by 1 is rebuilt once.
         // 3: merged .ymt whose root GTA reads only as binary PSO are served only to versions listing it in pso_xml.
         // 4: rebuild cached profiles with the streaming ID limits for Building and Dummy Object.
-        public const string Engine="content-engine-4";
+        // 5: map-content Dummy Object minimum, including Online Maps; old overlays are rebuilt.
+        public const string Engine="content-engine-5";
         // GTA's game heap for a session that serves a content profile: World of Variety Plus pools do not fit the source's
         // 474 MB (Suite session 20261103T050457, "Error allocating ... in heap 0"). The script host v2 EXE reads it
         // (core/game_heap.h, 474..2000 MB); older EXEs ignore the argument.
@@ -214,7 +215,7 @@ namespace GtavxrSuite {
                 c=>{var o=all.Where(x=>x.kind=="content-source"&&x.source!=null&&x.source.catalog==c).OrderByDescending(x=>x.added_utc).FirstOrDefault();return o==null?null:o.id;});
         }
         public string Key(ContentPlan plan,VersionManifest v){
-            var sb=new StringBuilder(Engine).Append('\n').Append(plan.Canon).Append('\n');
+            var sb=new StringBuilder(Engine).Append('\n').Append(plan.Canon).Append('\n').Append("online_maps=").Append(plan.Options.OnlineMaps?"1":"0").Append('\n');
             foreach(var kv in (v.retail??new Dictionary<string,string>()).OrderBy(x=>x.Key,StringComparer.Ordinal))sb.Append(kv.Key).Append('=').Append(kv.Value).Append('\n');
             foreach(string root in (v.pso_xml??new List<string>()).OrderBy(x=>x,StringComparer.Ordinal))sb.Append("pso_xml ").Append(root).Append('\n');
             foreach(string id in plan.Sources){var m=lib.Mod(id);foreach(var f in m.files)sb.Append(id).Append(' ').Append(f.path).Append(' ').Append(f.sha256).Append('\n');}
@@ -222,7 +223,19 @@ namespace GtavxrSuite {
         }
         // The profile's content-source mods become one content-native mod (made once per distinct choice, then reused).
         public ModManifest Build(Profile p,VersionManifest v,List<ModManifest> srcs,Action<int,int> progress){
-            var plan=Plan(p,srcs);if(plan.Sources.Count==0)return null;
+            return Build(p,v,srcs,progress,false);
+        }
+        public bool OnlineMaps(Profile p,VersionManifest v,IEnumerable<ModManifest> inputs){
+            if(v.content!="profile")return false;
+            if(ContentCatalog.NeedsOnlineMaps(inputs.Where(m=>m.kind=="script")).Count>0)return true;
+            string mine=p.id==null?null:lib.VrSettingsFile(p.id),text="";
+            if(p.has_vr_settings&&mine!=null&&File.Exists(mine))text=File.ReadAllText(mine);
+            else if(v.vr_settings_seed!=null)text=File.ReadAllText(blobs.PathOf(v.vr_settings_seed.sha256));
+            return VrIni.Get(text,"mods_mp_maps166")=="1";
+        }
+        public ModManifest Build(Profile p,VersionManifest v,List<ModManifest> srcs,Action<int,int> progress,bool onlineMaps){
+            var plan=Plan(p,srcs);plan.Options.OnlineMaps=onlineMaps;
+            if(plan.Sources.Count==0&&!onlineMaps)return null;
             string key=Key(plan,v);string id="content-built-"+key.Substring(0,16).ToLowerInvariant();
             var have=lib.Mod(id);
             if(have!=null&&have.built_key==key&&have.files.All(f=>blobs.Has(f.sha256,f.bytes)))return have;
@@ -246,12 +259,29 @@ namespace GtavxrSuite {
                 string reports=env.Dir("content-build/reports");
                 File.Copy(Path.Combine(outDir,"build-report.json"),SafeFs.Under(reports,id+".json"),true);
                 var names=plan.Sources.Select(x=>lib.Mod(x)).Where(x=>x.source==null||x.source.option_of==null).Select(x=>x.name).ToList();
-                var mod=new ModManifest{id=id,name=String.Join(" + ",names),version=key.Substring(0,8),category="map",added_utc=DateTime.UtcNow.ToString("o"),loadable=true,
-                    kind="content-native",files=files,args=new List<string>{"-gtavxrContent="+ProfileId},family="content-built",built_key=key};
+                var mod=new ModManifest{id=id,name=names.Count==0?"Online Maps configuration":String.Join(" + ",names),version=key.Substring(0,8),category="map",added_utc=DateTime.UtcNow.ToString("o"),loadable=true,
+                    kind="content-native",files=files,args=new List<string>{"-gtavxrContent="+ProfileId},family=plan.Sources.Count==0?"content-config":"content-built",built_key=key};
                 lib.SaveMod(mod);
                 Prune(id);
                 return mod;
             }finally{Wipe(outDir);}
+        }
+        // Files of the content mods this version cannot apply: the rest of the mod plays and the Suite lists these.
+        internal static List<string> Unsupported(Env env,IEnumerable<ModManifest> mods){
+            var list=new List<string>();
+            foreach(var mod in mods.Where(m=>m.built_key!=null)){
+                string file=SafeFs.Under(env.Dir("content-build/reports"),mod.id+".json");
+                if(!File.Exists(file))continue;
+                try{
+                    var report=Json.Read<Dictionary<string,object>>(file);object rows;
+                    if(!report.TryGetValue("skipped",out rows)||!(rows is System.Collections.IEnumerable))continue;
+                    foreach(var row in ((System.Collections.IEnumerable)rows).OfType<Dictionary<string,object>>()){
+                        object reason,target;
+                        if(row.TryGetValue("reason",out reason)&&row.TryGetValue("target",out target)&&(reason as string)==ContentBuilder.Unsupported)list.Add((string)target);
+                    }
+                }catch(InvalidDataException){}catch(ArgumentException){}catch(InvalidOperationException){}
+            }
+            return list.Count==0?null:list;
         }
         // Built profiles kept: the newest few and the one installed in the game (a test flight may go back to it).
         void Prune(string keep){

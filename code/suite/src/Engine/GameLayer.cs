@@ -26,7 +26,13 @@ namespace GtavxrSuite {
         public string quarantine {get;set;}    // test flight undo: a changed GTAVXR file is moved here instead of stopping
     }
     public class ApplyPlan { public int add {get;set;} public int remove {get;set;} public int keep {get;set;} public long bytes {get;set;} public bool unchanged {get;set;} }
-    public class GameConflictException : IOException { public GameConflictException(string m):base(m){} }
+    public class GameConflictException : IOException {
+        // Files of another program that sit where GTAVXR needs its own, all of them, and every one can be set aside
+        // (SetAside). Empty when the way out is another one.
+        public readonly List<string> Files=new List<string>();
+        public GameConflictException(string m):base(m){}
+        public GameConflictException(string m,IEnumerable<string> files):base(m){Files.AddRange(files);}
+    }
 
     // What GTAVXR has put inside the game folder. The game's own files are never replaced:
     // a path that exists and is not ours stops the operation instead of being overwritten.
@@ -124,7 +130,7 @@ namespace GtavxrSuite {
             }
             var j=new ApplyJournal{schema="gtavxr-suite2-apply-v1",game_dir=game,version=v==null?null:v.id,mods=mods.Select(m=>m.id).ToList(),
                 adds=new List<FileRef>(),removes=new List<FileRef>(),keeps=new List<FileRef>(),dirs=new List<string>(s==null||s.dirs==null?new string[0]:s.dirs.ToArray()),started_utc=DateTime.UtcNow.ToString("o")};
-            var want=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var want=new HashSet<string>(StringComparer.OrdinalIgnoreCase);var foreign=new List<string>();
             foreach(var f in desired){
                 want.Add(f.path);
                 string dest=SafeFs.Under(game,f.path);FileRef mine;bool isMine=owned.TryGetValue(f.path,out mine);
@@ -133,10 +139,11 @@ namespace GtavxrSuite {
                 if(File.Exists(dest)&&!isMine){
                     // Delta installations only manage paths already owned by Suite or added by this transaction.
                     if(!v.embedded_release&&new FileInfo(dest).Length==f.bytes&&String.Equals(SafeFs.Hash(dest),f.sha256,StringComparison.OrdinalIgnoreCase)){j.keeps.Add(f);continue;}
-                    throw new GameConflictException("Este archivo del juego no es de GTAVXR y no se va a sobrescribir: "+f.path);
+                    foreign.Add(f.path);continue;
                 }
                 j.adds.Add(f);
             }
+            if(foreign.Count>0)throw Conflict("Este archivo del juego no es de GTAVXR y no se va a sobrescribir: ",foreign);
             foreach(var f in owned.Values)if(!want.Contains(f.path))j.removes.Add(f);
             foreach(var f in j.adds)if(!blobs.Has(f.sha256,f.bytes))throw new InvalidDataException("A stored file is missing: "+f.path+". Repair the library.");
             if(j.adds.Count>0){
@@ -145,6 +152,31 @@ namespace GtavxrSuite {
                 SafeFs.Budget(game,copies);
             }
             return j;
+        }
+
+        static GameConflictException Conflict(string text,List<string> files){
+            string names=String.Join("\n",files.Take(12))+(files.Count>12?"\n… +"+(files.Count-12):"");
+            return files.All(SetAside.Movable)?new GameConflictException(text+names,files):new GameConflictException(text+names);
+        }
+        // Files of ours that another program changed since. Found before the journal: nothing has moved yet.
+        void CheckOwned(ApplyJournal j,GameState s){
+            if(s==null)return;
+            var mine=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            foreach(var f in s.files)mine[f.path]=f.sha256;
+            var changed=new List<string>();string old;
+            foreach(var f in j.adds.Concat(j.removes)){
+                string dest=SafeFs.Under(j.game_dir,f.path);
+                if(!mine.TryGetValue(f.path,out old)||!File.Exists(dest))continue;
+                string now=SafeFs.Hash(dest);
+                if(!String.Equals(now,old,StringComparison.OrdinalIgnoreCase)&&!String.Equals(now,f.sha256,StringComparison.OrdinalIgnoreCase))changed.Add(f.path);
+            }
+            if(changed.Count>0)throw Conflict("Un archivo de GTAVXR fue cambiado por otro programa: ",changed);
+        }
+        // The installed record of a folder that was remembered through a link (GameFolder.Adopt).
+        internal void FollowLink(string old,string real){
+            var s=State();
+            if(s==null||!String.Equals((s.game_dir??"").TrimEnd('\\'),old,StringComparison.OrdinalIgnoreCase))return;
+            s.game_dir=real;Json.Atomic(StatePath,s);
         }
 
         // Make the game folder hold exactly this version + mods (null version = remove everything).
@@ -167,6 +199,7 @@ namespace GtavxrSuite {
             }
             var j=Plan(s,v,mods);
             j.quarantine=quarantine;
+            if(quarantine==null)CheckOwned(j,s);
             Json.Atomic(JournalPath,j);
             Run(j,progress);
             return new ApplyPlan{add=j.adds.Count,remove=j.removes.Count,keep=j.keeps.Count,bytes=j.adds.Sum(f=>f.bytes)};

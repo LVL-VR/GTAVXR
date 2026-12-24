@@ -7,7 +7,7 @@ using System.Linq;
 namespace GtavxrSuite {
     internal static class CompleteRemoval {
         static readonly string[] RootDirectories={"blobs","content-build","content-src","dlss","embedded","game","mods",
-            "profiles","quarantine","recycle","runtime","scratch","sessions","reports","versions","ofxr"};
+            "profiles","quarantine","recycle","runtime","scratch","sessions","reports","versions","ofxr","set-aside"};
         static readonly string[] RootFiles={"settings.json","embedded-install.lock",ReleaseMigration.JournalName,ReleaseMigration.HandoverName};
 
         internal static List<string> Libraries(Env env,DataLocation location) {
@@ -21,6 +21,7 @@ namespace GtavxrSuite {
                     throw new InvalidDataException("Unsafe Suite data path: "+root);
                 if(!Equal(root,env.DataRoot)&&!File.Exists(SafeFs.Under(root,"settings.json")))
                     throw new InvalidDataException("Could not verify the previous Suite library: "+root);
+                CheckRecovered(root);
                 var settings=Path.Combine(root,"settings.json");
                 if(File.Exists(settings)&&Json.Read<SuiteSettings>(settings).schema!="gtavxr-suite2-settings-v1")
                     throw new InvalidDataException("Invalid Suite library: "+root);
@@ -117,7 +118,9 @@ namespace GtavxrSuite {
                     item.library.GameDir=item.state.game_dir;
                     item.layer.Uninstall(null);
                 }
+                GraphicsCards.Forget(item.library);
             }
+            foreach(var library in libraries)CheckRecovered(library.DataRoot);
             // Leave the launcher until all destinations have been processed. An interrupted deletion can be retried there.
             for(int index=0;index<roots.Count;index++)scopes[index].ReleaseDirectoryHandle();
             foreach(string root in roots.Where(root=>!Equal(root,env.DataRoot)))DeleteDirectory(root,true);
@@ -125,7 +128,19 @@ namespace GtavxrSuite {
             if(env.ManagedLocation&&File.Exists(location.Pointer))SafeFs.DeleteName(location.Pointer);
         }
 
+        static void CheckRecovered(string root){
+            string sessions=SafeFs.Under(root,"sessions");
+            if(!Directory.Exists(sessions))return;
+            foreach(string dir in Directory.EnumerateDirectories(sessions)){
+                string saved=SafeFs.Under(dir,"recovered-profile");
+                if(!Directory.Exists(saved))continue;
+                CheckTree(saved);
+                if(Directory.EnumerateFiles(saved,"*",SearchOption.AllDirectories).Any())
+                    throw new IOException("RECOVERED_FILES:"+saved);
+            }
+        }
         static void CheckRetainedPlayerFiles(Env env) {
+            CheckRecovered(env.DataRoot);
             foreach(string directory in Directory.EnumerateDirectories(env.Dir("sessions"))){
                 foreach(string folder in new[]{"aside","asi-aside"}){
                     string retained=SafeFs.Under(directory,folder);
@@ -133,6 +148,7 @@ namespace GtavxrSuite {
                         throw new IOException("Move the original game files kept here to a safe location before removing GTAVXR: "+retained);
                 }
             }
+            if(new SetAside(env).Count()!=0)throw new IOException("SET_ASIDE_FILES:"+new SetAside(env).Root);
             string quarantine=SafeFs.Under(env.DataRoot,"quarantine");
             if(Directory.Exists(quarantine)&&Directory.EnumerateFiles(quarantine,"*",SearchOption.AllDirectories).Any())
                 throw new IOException("Review the files GTAVXR set aside and move the ones you want to keep before removal: "+quarantine);

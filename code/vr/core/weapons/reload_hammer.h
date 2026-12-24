@@ -97,7 +97,7 @@ struct Output
 };
 class Machine
 {
-    bool started_, back_, triggerDown_;
+    bool started_, back_, triggerDown_, waitTriggerRelease_;
     uint64_t weapon_;
     int lastClip_;
 
@@ -108,7 +108,7 @@ class Machine
     }
     void reset()
     {
-        started_ = back_ = false;
+        started_ = back_ = waitTriggerRelease_ = false;
         triggerDown_ = true;
         weapon_ = 0;
         lastClip_ = 0;
@@ -152,7 +152,13 @@ class Machine
             e = EV_DRY; // single action, not cocked: click
         o.event = e;
         o.hammerBack = back_;
-        o.blockFire = i.mandatory && !back_ && !i.nativeReloading;
+        const bool canFire = !i.mandatory || back_;
+        // A press made while the gun could not fire never becomes a shot when the reload ends: let go and press again.
+        if (!i.triggerPull || i.nativeReloading)
+            waitTriggerRelease_ = false;
+        else if (!canFire)
+            waitTriggerRelease_ = true;
+        o.blockFire = (!canFire || waitTriggerRelease_) && !i.nativeReloading;
         return o;
     }
 };

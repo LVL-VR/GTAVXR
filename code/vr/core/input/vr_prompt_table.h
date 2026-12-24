@@ -13,13 +13,15 @@
 namespace gx_vr_prompts
 {
 // short labels (<= 12 bytes: TextFormat's icon text buffer is 15 with "t_" and the terminator), UTF-8
-inline const char* label(unsigned g, bool es)
+inline const char* label(unsigned g, unsigned language)
 {
     static const char* const en[GLYPH_COUNT - TEXT_FIRST] = {"L GRIP",    "R GRIP", "L TRIGGER",
                                                              "R TRIGGER", "MENU",   "HOLSTER"};
     static const char* const sp[GLYPH_COUNT - TEXT_FIRST] = {"AGARRE IZQ",  "AGARRE DER",  "GATILLO IZQ",
                                                              "GATILLO DER", "MEN\303\232", "FUNDA"};
-    return text(g) ? (es ? sp[g - TEXT_FIRST] : en[g - TEXT_FIRST]) : "";
+    static const char* const pt[GLYPH_COUNT - TEXT_FIRST] = {"GRIP ESQ", "GRIP DIR", "GATILHO ESQ",
+                                                            "GATILHO DIR", "MENU", "COLDRE"};
+    return text(g) ? (language==2?pt[g-TEXT_FIRST]:language==1?sp[g - TEXT_FIRST]:en[g - TEXT_FIRST]) : "";
 }
 // the Quest face button / stick click glyph of a 165 remap source
 inline unsigned sourceGlyph(unsigned s)

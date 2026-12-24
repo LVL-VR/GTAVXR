@@ -23,7 +23,7 @@ public:
   if(!call(source_replenish::GET_ENTITY_MAX_HEALTH,&ped,1,&health)||health<=0||
      !call(source_replenish::GET_PLAYER_MAX_ARMOUR,&playerIndex,1,&armour)||armour<0||
      !call(source_replenish::PLAYER_PED_ID,NULL,0,&current)||current!=actor)return false;
-  // This source has THREE arguments, not the old retail two-slot declaration.
+  // The host binding requires three arguments.
   const uint64_t heal[3]={ped,static_cast<uint32_t>(health),0};
   const uint64_t protect[2]={ped,static_cast<uint32_t>(armour)};
   return call(source_replenish::SET_ENTITY_HEALTH,heal,3)&&

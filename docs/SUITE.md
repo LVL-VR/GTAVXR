@@ -20,13 +20,22 @@ Use the main **Mods** screen to import mods into your library. To use a mod in-g
 
 From the main **Mods** screen, select **Try it** on a mod when that option is available. Choose an existing test profile or create one. In the profile's **Profile** tab, use **Set the starting point here** to capture its current saves and VR settings. You can restore that starting point between runs. Once you have verified the setup in-game, choose **Pass to my profile…** to apply the version and mod selection to a regular profile. The target profile keeps its own saves and VR settings. [Mods and compatibility](MODS.md)
 
+## Next action guidance
+
+The Play screen highlights the next relevant action for your current installation. Recovery takes priority over installing or playing. An update, missing profile, missing files or missing runtime changes the highlighted action. This is guidance, not an automatic action: keep using the named button and review its confirmation. A healthy installation goes directly to Play.
+
+Creating a profile requires a name and an available game version. If neither the selected profile nor a single available version identifies the version, select one explicitly. If there are no versions, install GTAVXR first.
+
 ## Suite settings
 
 | Control | What it does |
 | --- | --- |
-| **Language** | Switches the Suite between English and Spanish. The VR menu has a separate language setting under **Menu appearance**. |
-| **Game → Change** | Selects the Legacy folder containing **GTA5.exe**. If GTAVXR is already installed in a different folder, the Suite offers to uninstall it before switching. |
+| **Language** | Switches the Suite between English, Spanish and Portuguese. The VR menu has a separate language setting under **Menu appearance**. |
+| **Game → Change** | Selects the Legacy folder containing **GTA5.exe**. If you choose a linked folder, the Suite uses and shows the real one. If GTAVXR is already installed in a different folder, the Suite offers to uninstall it before switching. |
 | **Headset → Change** | Selects an OpenXR runtime. **Automatic** uses the active Windows runtime each time you click **Play**. You can also select a detected runtime or its installed JSON manifest. Reselect the runtime if it was moved or uninstalled. |
+| **GTAVXR graphics card** | Appears when the last session failed because GTA and the headset used different cards, or when you already chose one. Asks Windows to run GTAVXR on the high-performance one, or lets Windows decide. [Two graphics cards](COMPATIBILITY.md#pcs-with-two-graphics-cards) |
+| **Files set aside** | Appears when the Suite moved files that were not GTAVXR's. **Put back** returns them. [How it works](TROUBLESHOOTING.md#files-that-are-not-gtavxrs) |
+| **Earlier sessions** | The Suite keeps the logs of the last ten sessions. **Clean up old ones** sends the rest to the Recycle Bin. A session that holds recovered files or a save found nowhere else stays. |
 | **DLSS** | Supply your own NVIDIA files compatible with your GPU. Set their location here, then choose the graphics preset and intensity in each profile. [DLSS setup](GRAPHICS.md#set-up-dlss-files) |
 | **OFXR (optional)** | Shows whether the layer is registered and lets you locate the OFXR tray app when available. [Set up OFXR](GRAPHICS.md#ofxr-bridge) |
 | **GTAVXR in the game** | Shows the installed version and offers **Check files** and **Uninstall**. **Check files** covers the game folder and the Suite's runtime files. [Repair](INSTALLATION.md#repair-and-recover) · [Uninstall](INSTALLATION.md#uninstall-from-the-game) |

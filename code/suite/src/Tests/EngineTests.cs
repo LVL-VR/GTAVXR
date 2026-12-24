@@ -13,7 +13,7 @@ namespace GtavxrSuite {
     public sealed class NotExercisedException : Exception { public NotExercisedException(string reason):base(reason){} }
 
     // Headless engine tests over an owned fixture world. The "game" is this same EXE in --fixture-game mode.
-    public static class EngineTests {
+    public static partial class EngineTests {
         static void SuiteDataLocation(string root){
             var env=Env.ForFixture(root);
             var location=new DataLocation(env.DataRoot);
@@ -167,9 +167,15 @@ namespace GtavxrSuite {
                 var legacy=new VersionManifest{id="173-v76",build="173",title="v76"};
                 Check(legacy.VersionBadge()=="173"&&legacy.DisplayTitle("es")=="173 v76","historical references remain distinguishable");
             });
+            t("session outcome distinguishes fatal, no-window, nonzero exit, stop and normal startup",()=>SessionReliabilityTests.Outcome(Path.Combine(fresh,"outcome")));
+            t("folder commit retries transient lock and preserves permanent-lock source",()=>SessionReliabilityTests.Rename(Path.Combine(fresh,"folder-commit")));
+            t("map pool XML minimum preserves filters, bytes and safe higher values",MapPoolTests.Xml);
+            t("map pool scans final enabled loose and nested map payloads only",()=>MapPoolTests.Payload(Path.Combine(fresh,"map-payload")));
+            t("map pool launch settings and cache separate Online Maps on/off",()=>MapPoolTests.Selection(Path.Combine(fresh,"map-selection")));
             t("gameconfig pools above the EXE's 16-bit limit are lowered and reported",PoolClamp);
             t("Legacy 3889 check: plugins accepted, archive rewritten by a mod tool accepted and noted, non-archive and other executable refused",()=>LegacyGamePolicy.Fixture(Path.Combine(fresh,"policy")));
             NeuralSuiteTests.Add(t,Path.Combine(fresh,"neural"));
+            Release12(t,Path.Combine(fresh,"r12"));
             return new TestReport{schema="gtavxr-suite2-tests-v1",rows=rows,passed=rows.Count(r=>r.pass),failed=rows.Count(r=>!r.pass&&!r.not_exercised),
                 not_exercised=rows.Count(r=>r.not_exercised),gta_launched=false,real_game_touched=false};
         }
@@ -377,7 +383,7 @@ namespace GtavxrSuite {
         }
 
         // ---------------- fixture world ----------------
-        sealed class World {
+        sealed partial class World {
             public readonly Env env;readonly Library lib;readonly Blobs blobs;readonly string root;
             VersionManifest v1,v2;ModManifest mvga;Profile a,b;
             public World(string fresh){
@@ -912,7 +918,7 @@ namespace GtavxrSuite {
                 string normal=Sig(Normal()),vr=NormalVr();
                 var ps=new PlaySession(env);ps.Starter=psi=>{psi.Arguments+=" --fixture-exit-hang";return Process.Start(psi);};
                 var r=ps.Play(tp.id,null);
-                Check(r.phase=="CLOSED"&&r.result=="played"&&!r.aborted,"landed normally, got "+r.phase+"/"+r.result);
+                Check(r.phase=="CLOSED"&&r.result=="failed"&&!r.aborted&&r.error!=null&&r.error.StartsWith("GAME_EXIT_HANG:"),"shutdown hang recorded as failed, got "+r.phase+"/"+r.result+"/"+r.error);
                 Check(r.exit_marker&&r.exit_file_seen&&r.exit_hang=="closed-after-exit-file","stuck exit detected and closed, got "+r.exit_hang);
                 Check(r.exit_dump!=null&&new FileInfo(r.exit_dump).Length>0,"thread stacks kept");
                 Check(!ps.GameRunning()&&!Directory.EnumerateFileSystemEntries(env.ExitMarkerDir).Any(),"no game and no marker left");
@@ -1235,7 +1241,7 @@ namespace GtavxrSuite {
                 File.Delete(Path.Combine(env.GameDir,"x64c.rpf"));
                 File.AppendAllText(Path.Combine(env.GameDir,"common","shaders","s.fxc"),"TOUCHED");
             }
-            // Stuck in its own exit, like the source build: announces the final exit (only when the Suite placed in-<pid>), then never ends.
+            // Simulate a stalled exit: announces the final exit (only when the Suite placed in-<pid>), then never ends.
             if(args.Contains("--fixture-exit-hang")){
                 string pid=Process.GetCurrentProcess().Id.ToString();
                 // The Suite places in-<pid> just after the start: wait for it like the real game, which exits much later.

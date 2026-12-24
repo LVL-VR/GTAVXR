@@ -162,7 +162,7 @@ class Contact
 };
 
 // Finite candidate motor limits, not Havok constants or an acceptance claim.
-// 40m/s^2 remains below CPhysical's source-verified260m/s^2 assertion.
+// The motor limits acceleration to 40 m/s^2.
 struct DriveLimits
 {
     double responseRate, force, acceleration, torque,

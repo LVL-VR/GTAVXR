@@ -2,6 +2,12 @@
 
 GTAVXR uses **GTA V Legacy 1.0.3889.0** as its base. The Suite checks the files in your selected installation before applying the patch.
 
+## What was tested for 1.1.0
+
+The 1.1.0 headset test used Steam Legacy, Virtual Desktop with VDXR, native resolution and MVGA. It covered iFruit XR selection, touch and pointer interaction, the tutorial and hand stability. This session ended through **Force GTA to close**. It did not test DLSS or a complete campaign.
+
+PSVR2 Sense input is included. Verification on PSVR2, HP Reverb G2 and Pico Neo 3 Link is still pending. The graphics adapter mismatch was tested with simulated inputs. [PSVR2 setup](PSVR2.md) · [Headset help](TROUBLESHOOTING.md#headset-and-controllers)
+
 ## Store support
 
 The table records verified setups from the 1.0 and 1.0.2 releases. Version 1.0.5 was checked on Steam Legacy with Virtual Desktop XR through a Story Mode session and normal shutdown. Headset, controller, runtime and graphics options affect the result on other setups.
@@ -17,6 +23,14 @@ The table records verified setups from the 1.0 and 1.0.2 releases. Version 1.0.5
 ## Choose a runtime
 
 For Quest over Virtual Desktop, start with **VDXR**. SteamVR is supported, including **Steam Link**, and can have a noticeable frame-rate cost compared with VDXR. The difference depends on resolution, GPU, encoding and runtime settings. With a wired headset or a vendor PCVR connection, choose the headset's compatible **OpenXR runtime**. VDXR and SteamVR are both implementations of OpenXR. [Graphics and performance](GRAPHICS.md)
+
+## PCs with two graphics cards
+
+GTA and the headset must use the same graphics card. The headset app decides which one. If they differ, VR does not start. When you close the game, the Suite names both cards. If the headset uses the high-performance card, it offers to run GTAVXR there. It uses the Windows setting under **System → Display → Graphics**, only for GTAVXR. You can undo it in **Settings → GTAVXR graphics card**. Connect the monitor to that card too.
+
+## Linux
+
+GTAVXR and the Suite are made for 64-bit Windows. Linux, Proton and Wine have not been tested and are not supported.
 
 ## Components and runtimes
 
@@ -37,3 +51,7 @@ With SteamVR, use both stick clicks for the GTAVXR menu when the active controll
 If your setup has a problem, record the store, version, GPU, headset, connection, and runtime you used. [Troubleshooting](TROUBLESHOOTING.md)
 
 For help connecting your headset, see the vendor documentation. [Steam Link](https://help.steampowered.com/en/faqs/view/0E2C-406B-9135-38A4) · [Meta Horizon Link OpenXR runtime](https://developers.meta.com/vr/documentation/unity/unity-link/#activate-openxr-runtime)
+
+## 1.1.0 additions
+
+[PSVR2 Sense input](PSVR2.md) is integrated for SteamVR and has not been tested on that headset. This is not certification of every SteamVR headset. The Suite, VR menu and Cheat Menu offer Portuguese as well as English and Spanish. The runtime choice, SteamVR menu chord and non-SteamVR quick recenter remain unchanged.

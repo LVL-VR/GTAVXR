@@ -29,7 +29,7 @@ namespace GtavxrSuite {
         public AppState(Env env){Env=env;Lib=new Library(env);Imp=new Importers(env);Session=new PlaySession(env);}
 
         public void Reload(){
-            Settings=Env.LoadSettings();L.Lang=Settings.language=="en"?"en":"es";
+            Settings=Env.LoadSettings();L.Lang=Settings.language=="en"||Settings.language=="pt"?Settings.language:"es";
             Versions=Lib.Versions();Mods=Lib.Mods();Profiles=Lib.Profiles();
             try{Installed=new GameLayer(Env).State();}catch(Exception){Installed=null;}
             if(!Demo){
@@ -53,6 +53,7 @@ namespace GtavxrSuite {
         DateTime dlssAt=DateTime.MinValue;
         Task<DlssFolder> dlssRequest;
         int dlssGeneration;
+        public void InvalidateDlss(){dlssAt=DateTime.MinValue;dlssRequest=null;dlssGeneration++;}
         public void ShowDlss(Action<DlssFolder,bool> show){
             string key=Settings==null?null:Settings.dlss_dir;
             if(Demo){show(FindDlss(key),false);return;}

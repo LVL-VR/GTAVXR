@@ -63,9 +63,10 @@ namespace GtavxrSuite {
             MaterializeRuntime(version);
             var diagnostics=new List<string>();
             var omitted=new List<string>(options.OmittedMods);
-            var inputs=CompatibleMods(profile,version,options,diagnostics,omitted);
+            var reasons=new Dictionary<string,string>(options.OmittedReasons);
+            var inputs=CompatibleMods(profile,version,options,diagnostics,omitted,reasons);
             if(diagnostics.Count!=0)
-                throw new OptionalComponentException(diagnostics,new PlayOptions { OmittedMods=omitted });
+                throw new OptionalComponentException(diagnostics,new PlayOptions { OmittedMods=omitted, OmittedReasons=reasons });
             var prepared = BuildSelection(profile,version,inputs,progress);
             var deploymentMods=prepared.mods.Where(m=>m.kind!="script").ToList();
             var verifiedFiles=deploymentMods.SelectMany(m=>m.files??new List<FileRef>());
@@ -82,7 +83,7 @@ namespace GtavxrSuite {
             layer.Apply(version,deploymentMods,
                         (what,done,total)=>Step(progress,"game",done,total),false);
             if (newProfile && migrateProfile==null) {
-                if (previous==null) profile=imports.CreateProfile(L.Lang=="en"?"VR Story":"Historia VR",version.id,true,null);
+                if (previous==null) profile=imports.CreateProfile(L.Lang!="es"?"VR Story":"Historia VR",version.id,true,null);
                 else profile=imports.CopyForEmbeddedRelease(previous,version.id);
             }
             env.Dir("embedded");
@@ -153,10 +154,14 @@ namespace GtavxrSuite {
             var prepared=new PreparedSelection { mods=inputs,
                                                  settings_xml=new Dictionary<string,string>() };
             var sources=inputs.Where(m=>m.kind=="content-source").ToList();
-            if (sources.Count==0) return prepared;
+            // Historical prebuilt content already owns the sole content manifest. Preserve that route;
+            // this policy rebuilds imported sources, never stacks a second profile over a prebuilt one.
+            if(sources.Count==0&&inputs.Any(m=>m.kind=="content-native"))return prepared;
             var content=new ContentSources(env);
+            bool onlineMaps=content.OnlineMaps(profile,version,inputs);
+            if (sources.Count==0&&!onlineMaps) return prepared;
             Step(progress,"content",0,0);
-            var built=content.Build(profile,version,sources,(done,total)=>Step(progress,"content",done,total));
+            var built=content.Build(profile,version,sources,(done,total)=>Step(progress,"content",done,total),onlineMaps);
             prepared.settings_xml=content.Plan(profile,sources).SettingsXml;
             prepared.mods=inputs.Where(m=>m.kind!="content-source").ToList();
             if (built!=null) prepared.mods.Add(built);

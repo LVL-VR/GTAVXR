@@ -88,7 +88,7 @@ struct Output
 };
 class Machine
 {
-    bool started_, closed_, cocked_, heldAction_, heldHammer_, gripDown_, gripNeutral_, triggerDown_,
+    bool started_, closed_, cocked_, heldAction_, heldHammer_, gripDown_, gripNeutral_, triggerDown_, waitTriggerRelease_,
         sawReload_, thumbDown_;
     double open01_, ownedAt_, roundAt_, entry_;
     uint64_t weapon_;
@@ -107,6 +107,7 @@ class Machine
         cocked_ = true;
         heldAction_ = heldHammer_ = gripDown_ = gripNeutral_ = sawReload_ = thumbDown_ = false;
         triggerDown_ = true;
+        waitTriggerRelease_ = false;
         open01_ = ownedAt_ = roundAt_ = entry_ = 0;
         weapon_ = 0;
         lastClip_ = 0;
@@ -374,7 +375,12 @@ class Machine
         o.cocked = cocked_;
         o.heldAction = heldAction_;
         o.heldHammer = heldHammer_;
-        o.blockFire = !canFire && !i.nativeReloading;
+        // A press made while the gun could not fire never becomes a shot when the reload ends: let go and press again.
+        if (!i.triggerPull || i.nativeReloading)
+            waitTriggerRelease_ = false;
+        else if (!canFire)
+            waitTriggerRelease_ = true;
+        o.blockFire = (!canFire || waitTriggerRelease_) && !i.nativeReloading;
         o.round = round_;
         o.holdRound = round_ == ROUND_HELD || round_ == ROUND_ENTERING;
         o.roundEntering = round_ == ROUND_ENTERING;

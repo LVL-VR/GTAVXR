@@ -45,6 +45,7 @@ class Wheel
     int hand_, choice_;
     unsigned count_, page_;
     bool barrier_, click_;
+    int seatHand115_;
     // build161 B: when the open wheel can still become a tap (opened at a timed press, nothing selected yet), since when
     // per-hand grip level of the last update (a gesture starts only on a grip PRESS at the holster, Codex reviewAH160 R4)
     bool tapCandidate_;
@@ -61,7 +62,7 @@ class Wheel
 
   public:
     Wheel()
-        : hand_(-1), choice_(-1), count_(0), page_(0), barrier_(true), click_(false), tapCandidate_(false),
+        : hand_(-1), choice_(-1), count_(0), page_(0), barrier_(true), click_(false), seatHand115_(-1), tapCandidate_(false),
           openedAt_(0)
     {
         gripHigh_[0] = gripHigh_[1] = true;
@@ -101,7 +102,7 @@ class Wheel
     }
     // now < 0 (the pre-160 callers and controls): the wheel opens at the grip press, no tap
     Result update(const GxInput& i, const GxHandTargets& poses, bool fresh, bool eligible, unsigned count,
-                  bool nativeGroups = false, double now = -1)
+                  bool nativeGroups = false, double now = -1,bool seated115=false)
     {
         Result out;
         bool neutral = i.buttons == 0;
@@ -125,6 +126,21 @@ class Wheel
             }
             neutral = neutral && i.grip[h] < .2 && i.trigger[h] < .2 && fabs(i.stick[h][0]) < .25 &&
                       fabs(i.stick[h][1]) < .25;
+        }
+        {
+            if(visible())seatHand115_=hand_;
+            // A missing or phone-owned hand cannot provide a fresh grip on return.
+            const unsigned tracking115=fresh?(i.active_hands&poses.valid_mask):0;
+            for(unsigned h=0;h<2;++h)if(!(tracking115&(1u<<h)))gripHigh_[h]=true;
+            if(barrier_&&seatHand115_>=0){
+                const unsigned h=unsigned(seatHand115_);
+                const unsigned mask=GX_MENU|(h?(GX_A|GX_B|GX_RCLICK):(GX_X|GX_Y|GX_LCLICK));
+                // Only the hand that used the wheel lets go; the other keeps walking, aiming or driving.
+                // Seated, this hand may also hold the accelerator or the brake.
+                neutral=!(tracking115&(1u<<h))||(!(i.buttons&mask)&&i.grip[h]<.2f&&(seated115||i.trigger[h]<.2f)&&
+                    fabs(i.stick[h][0])<.25&&fabs(i.stick[h][1])<.25);
+                if(neutral)seatHand115_=-1;
+            }
         }
         const bool valid = i.size == sizeof(i) && i.version == 1 && i.head_valid && fresh &&
                            poses.size == sizeof(poses) && poses.version == 1 && count > 0;

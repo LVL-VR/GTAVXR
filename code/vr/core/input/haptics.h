@@ -43,7 +43,7 @@ inline float spatial(const GxRumble& v, unsigned hand)
 {
     return v.version == 2 && hand < 2 ? bound(v.spatial[hand]) : 0;
 }
-inline void enhance(GxRumble& out, bool eligible, bool driving, int percent, bool floorEnabled)
+inline void enhance(GxRumble& out, bool eligible, bool driving, int percent, bool floorEnabled, int enginePercent=100, int contact=-1)
 {
     if (!eligible)
     {
@@ -60,10 +60,14 @@ inline void enhance(GxRumble& out, bool eligible, bool driving, int percent, boo
             out.spatial[h] = bound(out.spatial[h] * gain);
     if (driving && floorEnabled)
     {
-        if (out.heavy < .025f)
-            out.heavy = .025f;
-        if (out.light < .04f)
-            out.light = .04f;
+        const float power=bound(enginePercent*.01f);
+        if(contact<0){
+            if (out.heavy < .025f*power)out.heavy=.025f*power;
+            if (out.light < .04f*power)out.light=.04f*power;
+        } else if(contact&&power>0){
+            out.version=2;
+            for(int h=0;h<2;++h)if((contact&(1<<h))&&out.spatial[h]<.04f*power)out.spatial[h]=.04f*power;
+        }
     }
 }
 inline Motors touch(float heavy, float light)

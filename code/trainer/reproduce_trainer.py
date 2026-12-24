@@ -11,7 +11,7 @@ import subprocess
 MODULE = Path(__file__).resolve().parent
 DIAGNOSTIC_NAME = 'trainer/' + 'x' * 125 + '/pugixml.cpp'
 RELEASE_TIMESTAMP = 0x6AEFCA2E
-RELEASE_SHA256 = 'ddb783dd8eca25e23d440ea9419b4a82377150ba92f2fca78b95625e6da71483'
+RELEASE_SHA256 = 'e597ea21fc16bd293915c0bd74be7da7bca3ff7872685b3b0825ba290514100a'
 
 
 def require(condition, message):
@@ -19,7 +19,7 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def seal(data):
+def seal(data, expected=RELEASE_SHA256):
     """Normalize the compiler diagnostic name and two COFF timestamps."""
     pe, = struct.unpack_from('<I', data, 60)
     require(data[pe:pe+4] == b'PE\0\0' and struct.unpack_from('<H', data, pe+4)[0] == 0x8664,
@@ -54,7 +54,7 @@ def seal(data):
     require(len(timestamps) == 1, 'Unexpected debug timestamp layout')
     for offset in (pe+8, *timestamps):
         struct.pack_into('<I', data, offset, RELEASE_TIMESTAMP)
-    require(hashlib.sha256(data).hexdigest() == RELEASE_SHA256, 'The build differs from the Trainer release')
+    require(expected is None or hashlib.sha256(data).hexdigest() == expected, 'The build differs from the Trainer release')
     return data
 
 

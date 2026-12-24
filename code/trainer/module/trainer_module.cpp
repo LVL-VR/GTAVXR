@@ -132,7 +132,7 @@ static const char*routeSymbol(int id){const PageRegistration*r=pages.find(id);re
 static void showActionMessage(const char*text);
 static bool mainPage(void*,Transport&m){
  // retained Menyoo source order (Player, Vehicle, Teleport, Weapon, Weather, Time, Settings).
- m.setTitle("Trainer");m.add("Player Options",ActionRow,"",PlayerPage);m.add("Vehicle Options",ActionRow,"",VehiclePage);
+ m.setTitle("Cheat Menu");m.add("Player Options",ActionRow,"",PlayerPage);m.add("Vehicle Options",ActionRow,"",VehiclePage);
  m.add("Teleport Options",ActionRow,"",TeleportPage);m.add("Weapon Options",ActionRow,"",WeaponsPage);m.add("Weather Options",ActionRow,"",WeatherPage);
  m.add("Time Options",ActionRow,"",TimePage);m.add("Settings",ActionRow,"",SettingsPage);
  // build137 closure: "Previous Trainer Options" is retired; every retained function now lives in these pages.
@@ -368,8 +368,15 @@ static void buildPage(Event event){
  if(!pages.dispatch(location.page,location.origin,NULL,menu,location.selected,event))throw std::runtime_error("TRAINER_PAGE_REJECTED");
 }
 static void renderPage(){
- unsigned selected=stack.current().selected;repairSelection(menu.rows,selected);stack.select(selected);
- if(actionMessage[0]&&currentInput.milliseconds<actionMessageUntil){menu.rows[selected].help=actionMessage;copy(produced.message,sizeof(produced.message),actionMessage);}
+ unsigned selected=stack.current().selected;const bool available=repairSelection(menu.rows,selected);
+ // Display-only placeholder. The normal input pass rebuilds and checks the real page.
+ if(!available){
+  Row notice;notice.label=localized("No actions here",appearance.language);
+  notice.help=localized("Go back to the previous menu.",appearance.language);
+  menu.rows.insert(menu.rows.begin(),notice);selected=0;
+ }
+ stack.select(selected);
+ if(actionMessage[0]&&currentInput.milliseconds<actionMessageUntil){if(selected<menu.rows.size())menu.rows[selected].help=actionMessage;copy(produced.message,sizeof(produced.message),actionMessage);}
  if(!encodePresentation(present(menu,style,selected),currentInput.generation,produced.drawing))throw std::runtime_error("TRAINER_PRESENTATION_INVALID");
  produced.language=appearance.language;produced.page=static_cast<uint32_t>(stack.current().page);
 }
@@ -385,6 +392,7 @@ static void routine(void*){
    if(!vehicleOptions.tick()){vehicleOptions.suspend();showActionMessage("Vehicle effect paused: native operation unavailable.");}
    vehicleCustoms.tick();vehicleSpawner.tick();
    if(!weaponOptions.tick()){weaponOptions.suspend();showActionMessage("Weapon effect paused: native operation unavailable.");}
+   if(currentInput.visible && currentInput.event==ModuleAccept)teleportPages.suspend();
    if(!teleportPages.tick())showActionMessage("Teleport incomplete; native state was preserved where possible.");
    if(currentInput.visible){
     if(currentInput.event==ModuleOpenSettings||currentInput.event==ModuleOpenTrainer){
@@ -395,8 +403,9 @@ static void routine(void*){
     if(currentInput.event==ModuleSelect){selected=currentInput.selected;repairSelection(menu.rows,selected);}
     else if(currentInput.event==ModuleUp||currentInput.event==ModuleDown)moveSelection(menu.rows,selected,currentInput.event==ModuleDown?1:-1);
     stack.select(selected);const int before=stack.current().page;
-    if(currentInput.event==ModuleFavourite)toggleModelFavourite();
-    const Event action=currentInput.event<=ModuleRight?static_cast<Event>(currentInput.event):NoEvent;
+    const bool canAct=repairSelection(menu.rows,selected);
+    if(canAct&&currentInput.event==ModuleFavourite)toggleModelFavourite();
+    const Event action=canAct&&currentInput.event<=ModuleRight?static_cast<Event>(currentInput.event):NoEvent;
     if(action!=NoEvent){buildPage(action);if(menu.destination()>=0&&stack.current().page==before){stack.enter(menu.destination(),pages);wardrobe.clearConfirmation();}}
     if(pendingBack){pendingBack=false;stack.back();} // e.g. Loadout "Delete File" returns to the file list (Menyoo SetPreviousMenu)
     // NoEvent rebuilding refreshes localized/numeric values, never repeats A.
@@ -441,7 +450,7 @@ static int tick(const Input2*input,Frame2*frame){
  if(!input||!frame||input->size!=sizeof(*input)||input->version!=ModuleAbiVersion3||frame->size!=sizeof(*frame)||frame->version!=ModuleAbiVersion3)return BadAbi;
  memset(frame,0,sizeof(*frame));frame->size=sizeof(*frame);frame->version=ModuleAbiVersion3;
  if(!attached||executing||owner!=GetCurrentThreadId())return WrongContext;
- if(input->permissions!=RequiredPermissions||!input->session||!input->generation||input->event>ModuleFavourite||input->visible>1||input->language>1||input->closeRequested>1)return InvalidInput;
+ if(input->permissions!=RequiredPermissions||!input->session||!input->generation||input->event>ModuleFavourite||input->visible>1||input->language>2||input->closeRequested>1)return InvalidInput;
  if(!session){
   if(!runtime.attach(input->session)||!runtime.resets().bindToggle(pauseClock,NULL)||!runtime.resets().bindToggle(freezeWanted,NULL)||
      !weather.bind(host,runtime.resets(),input->session)||!playerActions.bind(host,runtime.resets(),input->session)||

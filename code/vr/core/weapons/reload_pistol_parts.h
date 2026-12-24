@@ -171,7 +171,7 @@ class Machine
     Slide slide_;
     bool chambered_, started_;
     uint64_t weapon_;
-    bool reloadDown_, longDone_, gripDown_, gripNeutral_, backReached_, fromLocked_, triggerDown_, sawNative_;
+    bool reloadDown_, longDone_, gripDown_, gripNeutral_, backReached_, fromLocked_, triggerDown_, sawNative_, waitTriggerRelease_;
     int lastClip_;
     double since_, pressAt_, ownedAt_, entryDepth_;
     // build154: bolt + feed cover
@@ -204,6 +204,7 @@ class Machine
         fromLocked_ = false;
         triggerDown_ = true;
         sawNative_ = false;
+        waitTriggerRelease_ = false;
         lastClip_ = 0;
         since_ = pressAt_ = ownedAt_ = entryDepth_ = 0;
         up_ = boltBack_ = spent_ = grabUp_ = grabBack_ = coverHeld_ = false;
@@ -261,6 +262,13 @@ class Machine
     }
     Output update(const Input& i)
     {
+        return updateFeed(i, 0, 0, [](){return false;});
+    }
+    template<class Feed>
+    Output updateFeed(const Input& i, unsigned model, int capacity, Feed feed)
+    {
+        const bool rail = model==0x6D544C99u && capacity==1 && !i.bolt && !i.coverPresent;
+        bool fed = false;
         Output o;
         const bool changed = weapon_ && i.weapon != weapon_;
         if (!i.live || !i.weapon || changed)
@@ -602,7 +610,7 @@ class Machine
         }
         else if (slide_ == SLIDE_HELD)
         {
-            const double full = fromLocked_ ? LOCKED_TUG() : (i.stroke > .01 ? i.stroke * .85 : .035);
+            const double full = fromLocked_ && !(rail && i.clip==0) ? LOCKED_TUG() : (i.stroke > .01 ? i.stroke * .85 : .035);
             if (!backReached_ && geo && i.pull >= full)
             {
                 backReached_ = true;
@@ -618,7 +626,16 @@ class Machine
             else if (!gripHeld || (backReached_ && geo && i.pull < .008))
             {
                 // Let go: the slide springs forward. After a full stroke it feeds from a loaded magazine, or locks on an empty one.
-                if (backReached_ && mag_ == MAG_IN && i.clip > 0)
+                // Only the original one-round Railgun can chamber directly from reserve.
+                // Require the complete owned stroke and a tracked release/return.
+                if (rail && backReached_ && mag_ == MAG_IN && i.clip==0 && !chambered_ &&
+                    i.freeTracked && (geo || (graced && i.freeGrip<.3)) &&
+                    i.canReload && i.permit && !i.nativeReloading && !i.reloadInput)
+                {
+                    fed=feed();
+                    if(fed) lastClip_=1;
+                }
+                if (backReached_ && mag_ == MAG_IN && (i.clip > 0 || fed))
                 {
                     slide_ = SLIDE_HOME;
                     chambered_ = true;
@@ -652,13 +669,18 @@ class Machine
                              coverShut && !(i.bolt && (up_ || boltBack_));
         if (triggerEdge && !canFire && e == NO_EVENT)
             e = EV_DRY;
+        // A press made while the gun could not fire never becomes a shot when the reload ends: let go and press again.
+        if (!i.triggerPull || mag_ == MAG_QUICK)
+            waitTriggerRelease_ = false;
+        else if (!canFire)
+            waitTriggerRelease_ = true;
         o.event = e;
         o.event2 = e2;
         o.mag = mag_;
         o.slide = slide_;
         o.chambered = chambered_;
         o.hideMagazine = mag_ == MAG_OUT || mag_ == MAG_HELD || mag_ == MAG_ENTERING;
-        o.blockFire = !canFire;
+        o.blockFire = !canFire || waitTriggerRelease_ || fed;
         // The free hand is claimed whenever a part needs it, and whenever it is at the slide (grab it at any time).
         o.claimFree = mag_ == MAG_OUT || mag_ == MAG_HELD || mag_ == MAG_ENTERING || slide_ == SLIDE_HELD ||
                       slide_ == SLIDE_LOCKED || (mag_ == MAG_IN && !chambered_) ||

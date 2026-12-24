@@ -1,6 +1,7 @@
 #pragma once
 // Small Windows INI adapter shared by the native menu and actual headless controls.
 // No gameplay identity/profile keys and no parsing of unbounded numeric values.
+#include "../../../core/menu/settings_file.h"
 #include "../../../core/physics/physical_tuning.h"
 #include <Windows.h>
 
@@ -60,7 +61,7 @@ inline bool writePercent(const char* path, const char* key, int value, bool body
         text[n++] = char('0' + percent / 100);
     text[n++] = char('0' + (percent / 10) % 10);
     text[n] = char('0' + percent % 10);
-    return WritePrivateProfileStringA("Physics1", key, text, path) != FALSE;
+    return gx_settings_file::write("Physics1", key, text, path);
 }
 inline bool save(const gx_physical_tuning::Settings& s, const char* path)
 {

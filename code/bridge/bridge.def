@@ -31,3 +31,7 @@ EXPORTS
     GtavxrSetScopePanel1 @30
     GtavxrSetViewFade1 @31
     GtavxrComposeTheatre1 @32
+    GtavxrSubtitleStyle110 @33
+    GtavxrSnapshot110 @34
+    GtavxrWorldFilter112 @35
+    GtavxrBurst114 @36

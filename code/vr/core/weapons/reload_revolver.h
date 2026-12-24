@@ -146,7 +146,7 @@ struct Output
 class Machine
 {
     bool started_, closed_, ejectedOpen_, cylOut_, cocked_, heldCyl_, heldWedge_, heldHammer_, gripDown_,
-        gripNeutral_, triggerDown_, sawReload_, thumbDown_, openAnim_, hammerBack_;
+        gripNeutral_, triggerDown_, sawReload_, thumbDown_, openAnim_, hammerBack_, waitTriggerRelease_;
     // build160 B (worn 159 log: flare gun open/close sounds alternating every 15-78 ms, 19 times): closing engages the latch, as on
     // a real break action / crane and in H3VR; it opens again only after A is released and pressed again (relatch_)
     bool relatch_;
@@ -179,6 +179,7 @@ class Machine
         ejectedOpen_ = cylOut_ = cocked_ = heldCyl_ = heldWedge_ = heldHammer_ = gripDown_ = gripNeutral_ =
             sawReload_ = thumbDown_ = openAnim_ = hammerBack_ = false;
         triggerDown_ = true;
+        waitTriggerRelease_ = false;
         open01_ = ownedAt_ = itemAt_ = entry_ = 0;
         weapon_ = 0;
         lastClip_ = 0;
@@ -289,6 +290,7 @@ class Machine
         triggerDown_ = i.triggerPull;
         // a native shot (only a closed revolver fires; a clip drop while open / cylinder out is our own unloadAll): the chamber under
         // the hammer is spent, the cylinder turns
+        bool dry = false;
         if (i.clip < lastClip_ && !i.nativeReloading && closed_ && !cylOut_)
         {
             ch_[idx_] = SPENT;
@@ -302,6 +304,7 @@ class Machine
         else if (triggerEdge && !i.nativeReloading && closed_ && !cylOut_ && cocked_ && ch_[idx_] != LIVE &&
                  !heldCyl_ && !heldWedge_)
         {
+            dry = true; // the next chamber needs its own press
             // hammer on an empty/spent chamber: click, turn
             idx_ = (idx_ + 1) % CHAMBERS;
             hammerBack_ = false;
@@ -805,7 +808,12 @@ class Machine
         o.cylinderOut = cylOut_;
         o.cocked = cocked_;
         o.heldPart = heldCyl_ || heldWedge_ || heldHammer_;
-        o.blockFire = !canFire && !i.nativeReloading;
+        // A press made while the gun could not fire never becomes a shot when the reload ends: let go and press again.
+        if (!i.triggerPull || i.nativeReloading)
+            waitTriggerRelease_ = false;
+        else if (!canFire || dry)
+            waitTriggerRelease_ = true;
+        o.blockFire = (!canFire || waitTriggerRelease_) && !i.nativeReloading;
         for (int k = 0; k < CHAMBERS; ++k)
             o.chamber[k] = ch_[k];
         o.index = idx_;

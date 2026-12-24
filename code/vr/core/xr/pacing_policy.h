@@ -50,12 +50,12 @@ inline unsigned nextPacing(unsigned p)
 inline const char* pacingName(unsigned p, bool spanish)
 {
     if (p == TWO_FRAMES)
-        return spanish ? "DOS FOTOGRAMAS" : "TWO FRAMES";
+        return spanish ? "Dos fotogramas" : "Two frames";
     if (p == OVERLAP)
-        return spanish ? "SOLAPADA" : "OVERLAP";
+        return spanish ? "Solapada" : "Overlapped";
     if (p == LEAN)
-        return spanish ? "LIGERA" : "LEAN";
-    return spanish ? "SERIE" : "SERIAL";
+        return spanish ? "Ligera" : "Light";
+    return spanish ? "Uno a uno" : "One by one";
 }
 
 struct PathInput

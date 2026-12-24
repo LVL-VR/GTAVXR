@@ -21,7 +21,7 @@ struct GxEyeChainConfig
     uint32_t render_width, render_height;        
     uint32_t output_width, output_height;       // swapchain size (= GxConfig)
     uint32_t upscale, neural, neural_intensity; // gx_eye_chain::Upscale, 0/1, 0..100
-    uint32_t reserved;
+    uint32_t reserved; // 0: initial config; 1: native fallback between completed pairs.
     const wchar_t* dlss_dir; // the player's DLSS model folder (SR model, optionally NR); the Suite finds it
     const wchar_t* forwarder_dir; // folder with our two NGX forwarder copies (the bridge folder)
 };
@@ -30,7 +30,7 @@ struct GxEyeChainConfig
 // use that same origin, so depth -> rel -> previous clip keeps float precision thousands of metres from the map origin.
 struct GxEyeGuides
 {
-    uint32_t size, version, eye, reset; // sizeof, 1, 0/1, 1 = history invalid (cut, first, gap)
+    uint32_t size, version, eye, reset; // sizeof, 1, 0/1, bit 0 = history invalid (cut, first, gap), bit 1 = sharper windscreen
     uint64_t frame, generation;
     float
         clip_from_rel[16]; // Projection * View * Translate(camera) of this eye, WITHOUT jitter (column-major)
@@ -273,17 +273,18 @@ inline void CameraForward(const float view[16], float f[3])
     for (int c = 0; c < 3; ++c)
         f[c] = -view[c * 4 + 2];
 }
-// proj * view * Translate(origin) computed in double: the composite of a point given relative to `origin`. Only the final,
+// proj * Rotation(view) * Translate(origin - camera) computed in double: the composite of a point given relative to
+// `origin`. The translation of a single precision view matrix is off by millimetres far from the map origin. Only the final,
 // small-translation result is rounded to float (world composites of thousands of metres lose the sub-pixel motion).
-inline void RelativeComposite(const float proj[16], const float view[16], const double origin[3],
-                              float out[16])
+inline void RelativeComposite(const float proj[16], const float view[16], const double camera[3],
+                              const double origin[3], float out[16])
 {
     double v[16], t[16];
     for (int i = 0; i < 16; ++i)
         v[i] = view[i];
     for (int r = 0; r < 4; ++r)
-        v[12 + r] =
-            view[r] * origin[0] + view[4 + r] * origin[1] + view[8 + r] * origin[2] + (double)view[12 + r];
+        v[12 + r] = view[r] * (origin[0] - camera[0]) + view[4 + r] * (origin[1] - camera[1]) +
+                    view[8 + r] * (origin[2] - camera[2]) + (r == 3 ? 1. : 0.);
     for (int c = 0; c < 4; ++c)
         for (int r = 0; r < 4; ++r)
             t[c * 4 + r] = proj[r] * v[c * 4] + proj[4 + r] * v[c * 4 + 1] + proj[8 + r] * v[c * 4 + 2] +

@@ -42,16 +42,7 @@ namespace GtavxrSuite {
             SafeFs.NoLinks(p); string t=p+"."+Guid.NewGuid().ToString("N")+".tmp";
             try{
                 New(t,o);
-                for(int attempt=0;;attempt++){
-                    try{
-                        if(File.Exists(p)) File.Replace(t,p,null); else File.Move(t,p);
-                        break;
-                    }catch(IOException error){
-                        int code=error.HResult&0xffff;
-                        if(attempt==5||(code!=32&&code!=33&&code!=1175)||!File.Exists(t)||!File.Exists(p))throw;
-                        System.Threading.Thread.Sleep(20*(attempt+1));
-                    }
-                }
+                SafeFs.Commit(t,p);
             }finally{
                 if(File.Exists(t)){
                     try{SafeFs.DeleteName(t);}
@@ -138,6 +129,43 @@ namespace GtavxrSuite {
                 throw DiskWriteFailure(dest,error);
             }
             AssertFile(dest,hash,bytes);
+        }
+        // The finished temporary file takes the name in one step. A short lock by another program is retried.
+        internal static void Commit(string temporary,string path) {
+            for(int attempt=0;;attempt++){
+                try{
+                    if(File.Exists(path)) File.Replace(temporary,path,null); else File.Move(temporary,path);
+                    return;
+                }catch(IOException error){
+                    int code=error.HResult&0xffff;
+                    if(attempt==5||(code!=32&&code!=33&&code!=1175)||!File.Exists(temporary)||!File.Exists(path))throw;
+                    System.Threading.Thread.Sleep(20*(attempt+1));
+                }
+            }
+        }
+        // A settings file is either the old one or the new one, never half of it: power cut, full disk or closed process.
+        internal static Action BeforeCommit;   // tests: stop between the finished temporary file and the swap
+        public static void WriteText(string path,string text) {WriteBytes(path,new UTF8Encoding(false).GetBytes(text));}
+        public static void CopyOver(string source,string path) {NoLinks(source);WriteBytes(path,File.ReadAllBytes(source));}
+        static void WriteBytes(string path,byte[] bytes) {
+            NoLinks(path);
+            string t=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try{
+                try{
+                    using(var f=new FileStream(t,FileMode.CreateNew,FileAccess.Write,FileShare.None)){f.Write(bytes,0,bytes.Length);f.Flush(true);}
+                }catch(IOException error){
+                    if(DiskSpaceException.IsDiskFull(error))throw DiskWriteFailure(path,error);
+                    throw;
+                }
+                if(BeforeCommit!=null)BeforeCommit();
+                Commit(t,path);
+            }finally{
+                if(File.Exists(t)){
+                    try{DeleteName(t);}
+                    catch(IOException error){System.Diagnostics.Trace.TraceWarning(error.Message);}
+                    catch(UnauthorizedAccessException error){System.Diagnostics.Trace.TraceWarning(error.Message);}
+                }
+            }
         }
         public static void ReplaceFrom(string source,string dest,string hash,long bytes,long ticks) {
             NoLinks(dest); Directory.CreateDirectory(Path.GetDirectoryName(dest));

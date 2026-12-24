@@ -1,4 +1,5 @@
 #pragma once
+#include "adapter_mismatch.h"
 // Narrow descendant of Task075 session; incorporates078/080/123 proven corrections.
 #include <windows.h>
 #include <d3d11.h>
@@ -31,6 +32,7 @@
 #include "scope_source_cache.h"
 #include "scope_source_api.h"
 #include "scope_crop_gpu.h"
+#include "menu_hand_gpu.h"
 #include "scope_optic_math.h"
 #include "scope_pupil.h"
 #include "scope_crop_vs_bytes.h"
@@ -58,7 +60,7 @@ namespace native_xr {
 using Microsoft::WRL::ComPtr;
 using pose075::demand;
 inline void check(XrResult r,const char* name) {
-    if(XR_FAILED(r)) throw std::runtime_error(std::string(name)+":"+std::to_string(r));
+    if(XR_FAILED(r)) throw XrError(r,std::string(name)+":"+std::to_string(r));
 }
 inline pose075::Pose pose(const XrPosef&p) {
     return {p.position.x,p.position.y,p.position.z,p.orientation.x,p.orientation.y,p.orientation.z,p.orientation.w};
@@ -97,28 +99,51 @@ inline void hand_world(const GxFrame&f,const double*camera,GxHandTargets&out){
 struct Eye {XrSwapchain swap{};std::vector<XrSwapchainImageD3D11KHR> images;bool acquired=false,waited=false;};
 struct Session {
     OpenXrApi api;
+    // Error outputs are undefined. Commit ownership before image enumeration
+    // so that a later failure still has a valid chain to retire at shutdown.
+    XrResult createSwap115(Eye& dst,const XrSwapchainCreateInfo& info) {
+        demand(!dst.swap,"XR_SWAP_ALREADY_OWNED");
+        XrSwapchain tmp{};
+        const XrResult rc=frameResult116(api.CreateSwapchain(session,&info,&tmp));
+        if(XR_SUCCEEDED(rc)){demand(tmp!=XR_NULL_HANDLE,"XR_SWAP_MISSING");dst.swap=tmp;}
+        return rc;
+    }
     XrInstance instance{};XrSystemId system{};XrSession session{};XrSpace space{};
     ComPtr<ID3D11Device> device;ComPtr<ID3D11DeviceContext> context;
     Perf147 perf147;
     std::array<Eye,2> eyes;
     std::array<XrView,2> rendered{{{XR_TYPE_VIEW},{XR_TYPE_VIEW}}};
     XrFrameState timing{XR_TYPE_FRAME_STATE};XrSessionState state=XR_SESSION_STATE_UNKNOWN;
-    ready078::Gate startup;pose075::Pose reference;Actions actions;
+    ready078::Gate startup;unsigned waitReported=~0u,waitLines=0;uint64_t waitStarted=0,waitLogged=0;
+    pose075::Pose reference;Actions actions;
     GxRumble nativeRumble{};uint64_t rumbleTick=0;
     gx_haptic::ImmediateOwnerGate spatialOwnerGate; // bridge-private, never crosses ABI
     XrSpace head_space{};bool panel=false;uint64_t menu_frames=0;
     XrSpace stage_space{};PFN_xrLocateSpace locate_floor{}; // build165 item 18: optional runtime floor (STAGE)
     gx_pause_anchor::Anchor pauseAnchor;
     XrTime pauseSpaceChange=0;
+    bool lost116=false;
+    // The runtime dropped this connection while the graphics device is healthy: nothing of it is reusable, and a new
+    // one may be opened as soon as this one is destroyed.
+    bool connection_lost()const{return lost116&&device&&SUCCEEDED(device->GetDeviceRemovedReason());}
+    void retire(XrResult r,const char*name){
+        if(lost116&&XR_FAILED(r)){log(std::string("XR_LOSS retire=")+name+" result="+std::to_string(int(r)));return;}
+        check(r,name);
+    }
+    XrResult frameResult116(XrResult result){
+        if(result==XR_ERROR_SESSION_LOST||result==XR_ERROR_INSTANCE_LOST)lost116=terminal=true;
+        else if(result==XR_SESSION_LOSS_PENDING)terminal=true;
+        return result;
+    }
     bool running=false,anchored=false,begun=false,visible=false,terminal=false,fault=false;
     bool poseRenormalizedLogged=false;uint64_t poseRejected=0;
     uint32_t width=0,height=0,copied=0;uint64_t frame=0,generation=0,submitted=0,last_pose_tick=0;
     // build133: eye swapchains follow the runtime-driven scene size (GxConfig width/height); the pause panel
     // keeps the window-sized UI image in its own lazily created swapchain. Receipts are sparse.
     Eye panelEye;uint32_t panelWidth=0,panelHeight=0;bool fovLogged=false;
-    LONGLONG timingLast=0,timingFrequency=0;uint64_t timingFrames=0,timingLate=0;double timingSumMs=0,timingMaxMs=0;
     int64_t selected_format=0;std::string last_error;
     // 167-neural A2/B2: RGBA swapchain fallback (copies become draws) and the per-eye NR/SR chain
+    unsigned requestedDetail112=0;
     bool swapRgba=false;gx_chain::Blitter swapBlit;gx_chain::Chain eyeChain;std::wstring chainDataDir,chainBridgeDir;
     std::array<WorldPixelProbe,2> worldProbe;
     unsigned worldProbePairs=0;
@@ -129,6 +154,7 @@ struct Session {
     void set_wrist_profiles(const GxWristProfiles&p){demand(gx_wrist::valid(p),"WRIST_PROFILE_ABI");wristProfiles=p;}
     GxUiElementProfiles uiElementProfiles=gx_ui_element::defaults();
     // build167 items 1/2: where each HUD panel is drawn (all DEFAULT = source-v14), the last head pose for "face the head"
+    unsigned subAlpha110=0,subHeight110=0,subSize110=0,subLanguage110=0;
     GxPanelPlacements panelPlacements=gx_panel::defaults();GxPose panelHead{};bool panelHeadValid=false;
     void set_panel_placements(const GxPanelPlacements&p){demand(gx_panel::valid(p),"PANEL_PLACEMENT_ABI");panelPlacements=p;}
     bool panel_free(unsigned k)const{if(k>=gx_panel::COUNT)return false;const unsigned a=panelPlacements.panel[k].anchor;
@@ -151,6 +177,7 @@ struct Session {
         if(memcmp(&p,&uiVisibility,sizeof(p))){uiVisibility=p;rightPlanFrame=rightUiFrame=elementUiFrame=0;}}
     void set_ui_element_profiles(const GxUiElementProfiles&p){demand(gx_ui_element::valid(p),"UI_ELEMENT_PROFILE_ABI");
         if(!gx_ui_element::same(p,uiElementProfiles)){uiElementProfiles=p;rightPlanFrame=rightUiFrame=elementUiFrame=0;}}
+#define GX_SESSION_CAPTURE110
 #include "menu_layer.inl"
 #include "wrist_layer.inl"
 #include "weapon_hud_layer.inl"
@@ -177,7 +204,7 @@ struct Session {
         }
     }
 
-    bool steamVrInput=false;
+    bool steamVrInput=false,psvr2MenuLogged=false,psvr2ShiftLogged=false;
 
     void initialize(ID3D11Device*d,uint32_t w,uint32_t h,const wchar_t*loader,PreopenedXr* ready=nullptr) {
         demand(d&&w&&h&&w<=4096&&h<=4096&&!instance,"XR_INITIALIZE_INPUT");
@@ -196,11 +223,12 @@ struct Session {
             ci.applicationInfo.apiVersion=steamvr_bootstrap_requested()?XR_API_VERSION_1_0:XR_CURRENT_API_VERSION;
             ci.enabledExtensionCount=1;ci.enabledExtensionNames=&extension;
             const XrResult created=api.CreateCompatibleInstance(ci,instance);
+            const bool loaded=XR_SUCCEEDED(created)&&api.LoadForInstance(instance);
             log("XR_INSTANCE api="+std::to_string(XR_VERSION_MAJOR(ci.applicationInfo.apiVersion))+
                 "."+std::to_string(XR_VERSION_MINOR(ci.applicationInfo.apiVersion))+
                 " result="+std::to_string(static_cast<int>(created))+
                 " reused=0 elapsed_ms="+std::to_string(GetTickCount64()-started));
-            check(created,"CreateInstance");demand(api.LoadForInstance(instance),"XR_ENTRYPOINTS");
+            check(created,"CreateInstance");demand(loaded,"XR_ENTRYPOINTS");
             XrSystemGetInfo si{XR_TYPE_SYSTEM_GET_INFO};si.formFactor=XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY;
             check(api.GetSystem(instance,&si,&system),"GetSystem");
         }
@@ -213,7 +241,8 @@ struct Session {
         check(api.GetD3D11GraphicsRequirementsKHR(instance,system,&requirements),"GraphicsRequirements");
         ComPtr<IDXGIDevice> dx;ComPtr<IDXGIAdapter> adapter;DXGI_ADAPTER_DESC desc{};
         demand(SUCCEEDED(d->QueryInterface(IID_PPV_ARGS(&dx)))&&SUCCEEDED(dx->GetAdapter(&adapter))&&SUCCEEDED(adapter->GetDesc(&desc)),"XR_D3D_ADAPTER");
-        demand(desc.AdapterLuid.HighPart==requirements.adapterLuid.HighPart&&desc.AdapterLuid.LowPart==requirements.adapterLuid.LowPart&&d->GetFeatureLevel()>=requirements.minFeatureLevel,"XR_ADAPTER_OR_FEATURE");
+        demand(desc.AdapterLuid.HighPart==requirements.adapterLuid.HighPart&&desc.AdapterLuid.LowPart==requirements.adapterLuid.LowPart,different_adapter(desc,requirements.adapterLuid).c_str());
+        demand(d->GetFeatureLevel()>=requirements.minFeatureLevel,"XR_FEATURE_LEVEL");
         uint32_t n=0;check(api.EnumerateViewConfigurationViews(instance,system,XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO,0,&n,nullptr),"ViewCount");
         demand(n==2,"XR_STEREO_COUNT");std::array<XrViewConfigurationView,2> configs{{{XR_TYPE_VIEW_CONFIGURATION_VIEW},{XR_TYPE_VIEW_CONFIGURATION_VIEW}}};
         check(api.EnumerateViewConfigurationViews(instance,system,XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO,2,&n,configs.data()),"ViewConfigs");
@@ -222,23 +251,29 @@ struct Session {
         check(api.EnumerateEnvironmentBlendModes(instance,system,XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO,n,&n,blends.data()),"BlendModes");
         demand(std::find(blends.begin(),blends.end(),XR_ENVIRONMENT_BLEND_MODE_OPAQUE)!=blends.end(),"XR_OPAQUE");
         XrGraphicsBindingD3D11KHR graphics{XR_TYPE_GRAPHICS_BINDING_D3D11_KHR};graphics.device=d;
-        XrSessionCreateInfo sc{XR_TYPE_SESSION_CREATE_INFO};sc.systemId=system;sc.next=&graphics;check(api.CreateSession(instance,&sc,&session),"CreateSession");
+        XrSessionCreateInfo sc{XR_TYPE_SESSION_CREATE_INFO};sc.systemId=system;sc.next=&graphics;XrSession nextSession{};check(api.CreateSession(instance,&sc,&nextSession),"CreateSession");session=nextSession;
+        XrInstanceProperties inputRuntime{XR_TYPE_INSTANCE_PROPERTIES};
+        check(api.GetInstanceProperties(instance,&inputRuntime),"InputRuntime");
+        actions.psvr2=steamvr_runtime(inputRuntime.runtimeName)&&strstr(uiProperties.systemName,"playstation_vr2")!=nullptr;
+        log(std::string("XR_SYSTEM name=")+uiProperties.systemName+" psvr2="+(actions.psvr2?"1":"0"));
         actions.initialize(api.GetInstanceProcAddr,instance,session);
+        log("XR_INPUT_PROFILE "+actions.current_profiles());
+        log("XR_INPUT_BINDINGS "+actions.bound_sources());
         for(unsigned i=0;i<gx_profiles::kProfileCount;++i){
             if(actions.unsupportedProfiles&(1u<<i))
                 log(std::string("XR_BINDING_UNSUPPORTED profile=")+gx_profiles::kProfiles[i].path);
         }
         XrReferenceSpaceCreateInfo rc{XR_TYPE_REFERENCE_SPACE_CREATE_INFO};rc.referenceSpaceType=XR_REFERENCE_SPACE_TYPE_LOCAL;rc.poseInReferenceSpace.orientation.w=1;
-        check(api.CreateReferenceSpace(session,&rc,&space),"CreateLocalSpace");
+        XrSpace local115{};check(api.CreateReferenceSpace(session,&rc,&local115),"CreateLocalSpace");space=local115;
         rc.referenceSpaceType=XR_REFERENCE_SPACE_TYPE_VIEW;
-        check(api.CreateReferenceSpace(session,&rc,&head_space),"CreateHeadSpace");
+        XrSpace head115{};check(api.CreateReferenceSpace(session,&rc,&head115),"CreateHeadSpace");head_space=head115;
         // build165 item 18: optional STAGE space = the runtime floor. Failure is not a fault: the EXE falls back to the countdown.
         rc.referenceSpaceType=XR_REFERENCE_SPACE_TYPE_STAGE;
         if(XR_FAILED(api.GetInstanceProcAddr(instance,"xrLocateSpace",reinterpret_cast<PFN_xrVoidFunction*>(&locate_floor)))||!locate_floor||
            XR_FAILED(api.CreateReferenceSpace(session,&rc,&stage_space))){stage_space={};locate_floor=nullptr;log("STAGE_SPACE_UNAVAILABLE");}
         else log("STAGE_SPACE_READY");
-        check(api.EnumerateSwapchainFormats(session,0,&n,nullptr),"FormatCount");demand(n&&n<=256,"XR_FORMAT_COUNT");
-        std::vector<int64_t> formats(n);check(api.EnumerateSwapchainFormats(session,n,&n,formats.data()),"Formats");
+        check(frameResult116(api.EnumerateSwapchainFormats(session,0,&n,nullptr)),"FormatCount");demand(n&&n<=256,"XR_FORMAT_COUNT");
+        std::vector<int64_t> formats(n);check(frameResult116(api.EnumerateSwapchainFormats(session,n,&n,formats.data())),"Formats");
         // Task123: display-encoded BGRA bytes, not HDR, go into the matching sRGB swapchain.
         for(auto f:{DXGI_FORMAT_B8G8R8A8_UNORM_SRGB,DXGI_FORMAT_B8G8R8A8_UNORM})
             if(!selected_format&&std::find(formats.begin(),formats.end(),f)!=formats.end()) selected_format=f;
@@ -250,15 +285,15 @@ struct Session {
             demand(configs[e].maxImageRectWidth>=w&&configs[e].maxImageRectHeight>=h,"XR_IMAGE_SIZE");
             XrSwapchainCreateInfo sw{XR_TYPE_SWAPCHAIN_CREATE_INFO};sw.usageFlags=XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT|XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT;
             sw.format=selected_format;sw.sampleCount=1;sw.width=w;sw.height=h;sw.faceCount=sw.arraySize=sw.mipCount=1;
-            check(api.CreateSwapchain(session,&sw,&eyes[e].swap),"CreateSwapchain");
-            check(api.EnumerateSwapchainImages(eyes[e].swap,0,&n,nullptr),"ImageCount");demand(n&&n<=16,"XR_IMAGE_COUNT");
+            check(createSwap115(eyes[e],sw),"CreateSwapchain");
+            check(frameResult116(api.EnumerateSwapchainImages(eyes[e].swap,0,&n,nullptr)),"ImageCount");demand(n&&n<=16,"XR_IMAGE_COUNT");
             eyes[e].images.assign(n,{XR_TYPE_SWAPCHAIN_IMAGE_D3D11_KHR});
-            check(api.EnumerateSwapchainImages(eyes[e].swap,n,&n,reinterpret_cast<XrSwapchainImageBaseHeader*>(eyes[e].images.data())),"Images");
+            check(frameResult116(api.EnumerateSwapchainImages(eyes[e].swap,n,&n,reinterpret_cast<XrSwapchainImageBaseHeader*>(eyes[e].images.data()))),"Images");
         }
         log("EYE_VIEWS recommended="+std::to_string(configs[0].recommendedImageRectWidth)+"x"+std::to_string(configs[0].recommendedImageRectHeight)+","+
             std::to_string(configs[1].recommendedImageRectWidth)+"x"+std::to_string(configs[1].recommendedImageRectHeight)+" max="+
             std::to_string(configs[0].maxImageRectWidth)+"x"+std::to_string(configs[0].maxImageRectHeight)+" chosen="+std::to_string(w)+"x"+std::to_string(h));
-        LARGE_INTEGER frequency;QueryPerformanceFrequency(&frequency);timingFrequency=frequency.QuadPart;
+        LARGE_INTEGER frequency;QueryPerformanceFrequency(&frequency);
         XrInstanceProperties properties{XR_TYPE_INSTANCE_PROPERTIES};check(api.GetInstanceProperties(instance,&properties),"InstanceProperties");
         steamVrInput=steamvr_runtime(properties.runtimeName);
         log("INITIALIZED width="+std::to_string(w)+" height="+std::to_string(h)+" format="+std::to_string(selected_format)+(swapRgba?" swap=rgba":"")+" qpc_frequency="+std::to_string(frequency.QuadPart)+" runtime="+properties.runtimeName+" runtime_version="+std::to_string(properties.runtimeVersion));
@@ -266,12 +301,22 @@ struct Session {
     }
     void poll() {
         for(unsigned i=0;i<64;++i) {
-            XrEventDataBuffer event{XR_TYPE_EVENT_DATA_BUFFER};auto r=api.PollEvent(instance,&event);
+            XrEventDataBuffer event{XR_TYPE_EVENT_DATA_BUFFER};auto r=frameResult116(api.PollEvent(instance,&event));
+            if(lost116)return;
             if(r==XR_EVENT_UNAVAILABLE)return;check(r,"PollEvent");
             if(event.type==XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING){terminal=true;return;}
             if(event.type==XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING){
                 const auto&change=*reinterpret_cast<const XrEventDataReferenceSpaceChangePending*>(&event);
                 if(change.session==session&&change.referenceSpaceType==XR_REFERENCE_SPACE_TYPE_LOCAL)pauseSpaceChange=change.changeTime;
+                continue;
+            }
+            if(event.type==XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED){
+                const auto& changed=*reinterpret_cast<const XrEventDataInteractionProfileChanged*>(&event);
+                if(changed.session==session){
+                    actions.stop_rumble();
+                    log("XR_INPUT_PROFILE "+actions.current_profiles());
+                    log("XR_INPUT_BINDINGS "+actions.bound_sources());
+                }
                 continue;
             }
             if(event.type!=XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED)continue;
@@ -287,13 +332,25 @@ struct Session {
     bool restartable_terminal(const char*reason)const {
         for(const auto&p:uiPanels)if(p.eye.acquired)return false;
         for(const auto&hand:scopeEye)for(const auto&eye:hand)if(eye.acquired)return false;
-        return reason&&!strcmp(reason,"XR_TERMINAL")&&terminal&&!fault&&!begun&&
+        for(const auto&hand:handUiPanels)if(hand.eye.acquired)return false;
+        return reason&&!strcmp(reason,"XR_TERMINAL")&&terminal&&!lost116&&!fault&&!begun&&!panelEye.acquired&&
             !eyes[0].acquired&&!eyes[1].acquired&&!scopePanelEye.acquired&&!overlayEye.acquired&&
-            !nativeMenuPanel.eye.acquired&&!wristEye.acquired&&!weaponHudEye.acquired&&!rightUiEye.acquired&&!elementUiEye.acquired&&!wantedUiPanel.eye.acquired;
+            !nativeMenuPanel.eye.acquired&&!menu_hands_acquired()&&!wristEye.acquired&&!weaponHudEye.acquired&&!rightUiEye.acquired&&!elementUiEye.acquired&&!wantedUiPanel.eye.acquired;
     }
     void pose_receipt(bool rejected,bool renormalized) {
         if(renormalized&&!poseRenormalizedLogged){poseRenormalizedLogged=true;log("XR_POSE_RENORMALIZED");}
         if(rejected&&(++poseRejected==1||poseRejected%120==0))log("XR_POSE_REJECTED");
+    }
+    // One line when the reason changes, then one every five seconds. A head-set that shows nothing always says why.
+    void report_wait(XrViewStateFlags flags,uint32_t views){
+        const uint64_t now=GetTickCount64();if(!waitStarted)waitStarted=now;
+        const unsigned why=startup.missing;
+        if(waitLines>=40||(why==waitReported&&now-waitLogged<5000))return;
+        waitReported=why;waitLogged=now;++waitLines;
+        std::ostringstream s;s<<"HEAD_WAIT missing="<<ready078::name(why)<<" elapsed_ms="<<now-waitStarted<<" state="<<int(state)
+            <<" should_render="<<(timing.shouldRender?1:0)<<" views="<<views<<" flags=0x"<<std::hex<<uint64_t(flags)<<std::dec<<std::fixed<<std::setprecision(1)
+            <<" eyes_mm="<<startup.eyes_m*1000<<" cant_deg="<<startup.cant_degrees;
+        log(s.str());
     }
     GxFrame begin(uint64_t gen) {
         const long long perfStart147=Perf147::now();perf147.steps.reset(perfStart147);
@@ -304,27 +361,22 @@ struct Session {
             if(worldProbe[eye].Read(context.Get(),detail))
                 log("WORLD_PIXELS eye="+std::to_string(eye)+detail);
         }
-        if(!running)return out;
-        XrFrameWaitInfo wi{XR_TYPE_FRAME_WAIT_INFO};check(perf147.cpu("xrWaitFrame",[&](){return api.WaitFrame(session,&wi,&timing);}),"WaitFrame");
-        {   // build133 FRAME_TIMING: delivered cadence between successive WaitFrame returns, every 600 frames.
-            LARGE_INTEGER now;QueryPerformanceCounter(&now);
-            if(timingLast&&timingFrequency>0){const double ms=double(now.QuadPart-timingLast)*1000.0/double(timingFrequency);
-                const double period=double(timing.predictedDisplayPeriod)/1e6;++timingFrames;timingSumMs+=ms;if(ms>timingMaxMs)timingMaxMs=ms;
-                if(period>0&&ms>period*1.5)++timingLate;
-                if(timingFrames>=600){std::ostringstream s;s<<std::fixed<<std::setprecision(2)<<"FRAME_TIMING frames="<<timingFrames<<" avg_ms="<<timingSumMs/double(timingFrames)
-                    <<" max_ms="<<timingMaxMs<<" period_ms="<<period<<" late="<<timingLate<<" width="<<width<<" height="<<height;log(s.str());
-                    timingFrames=timingLate=0;timingSumMs=timingMaxMs=0;}}
-            timingLast=now.QuadPart;
-        }
+        if(!running){if(!anchored){startup.wait(ready078::Session);report_wait(0,0);}return out;}
+        XrFrameWaitInfo wi{XR_TYPE_FRAME_WAIT_INFO};check(perf147.cpu("xrWaitFrame",[&](){return frameResult116(api.WaitFrame(session,&wi,&timing));}),"WaitFrame");
         if(pauseSpaceChange&&timing.predictedDisplayTime>=pauseSpaceChange){pauseAnchor.reset();theatreAnchor.reset();pauseSpaceChange=0;}
-        XrFrameBeginInfo bi{XR_TYPE_FRAME_BEGIN_INFO};check(perf147.cpu("xrBeginFrame",[&](){return api.BeginFrame(session,&bi);}),"BeginFrame");begun=true;++frame;generation=gen;
+        XrFrameBeginInfo bi{XR_TYPE_FRAME_BEGIN_INFO};check(perf147.cpu("xrBeginFrame",[&](){return frameResult116(api.BeginFrame(session,&bi));}),"BeginFrame");begun=true;++frame;generation=gen;
         perf147.open(device.Get(),context.Get(),frame,generation);
         health("begin_after");
         XrViewLocateInfo li{XR_TYPE_VIEW_LOCATE_INFO};li.viewConfigurationType=XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;li.displayTime=timing.predictedDisplayTime;li.space=space;
         XrViewState vs{XR_TYPE_VIEW_STATE};uint32_t count=0;check(perf147.cpu("xrLocateViews",[&](){return api.LocateViews(session,&li,&vs,2,&count,rendered.data());}),"LocateViews");
         last_pose_tick=GetTickCount64();
-        constexpr XrViewStateFlags valid=XR_VIEW_STATE_POSITION_VALID_BIT|XR_VIEW_STATE_ORIENTATION_VALID_BIT|XR_VIEW_STATE_POSITION_TRACKED_BIT|XR_VIEW_STATE_ORIENTATION_TRACKED_BIT;
-        visible=timing.shouldRender&&count==2&&(vs.viewStateFlags&valid)==valid&&state==XR_SESSION_STATE_FOCUSED;
+        // A valid head is enough to draw. "Tracked" only decides how soon the first image starts; hands still need it.
+        constexpr XrViewStateFlags valid=XR_VIEW_STATE_POSITION_VALID_BIT|XR_VIEW_STATE_ORIENTATION_VALID_BIT;
+        constexpr XrViewStateFlags followed=XR_VIEW_STATE_POSITION_TRACKED_BIT|XR_VIEW_STATE_ORIENTATION_TRACKED_BIT;
+        const ready078::Missing lacking=!timing.shouldRender?ready078::Render:count!=2?ready078::Views:
+            state!=XR_SESSION_STATE_FOCUSED?ready078::Focus:!(vs.viewStateFlags&XR_VIEW_STATE_POSITION_VALID_BIT)?ready078::Position:
+            (vs.viewStateFlags&valid)!=valid?ready078::Orientation:ready078::Ready;
+        visible=lacking==ready078::Ready;
         std::array<pose075::Pose,2> ps{pose(rendered[0].pose),pose(rendered[1].pose)};
         bool rejected=false,renormalized=false;
         for(unsigned e=0;e<count&&e<2;++e){
@@ -334,13 +386,15 @@ struct Session {
         }
         visible=visible&&!rejected;
         if(!anchored) {
-            if(visible&&startup.accept(true,true,ps)){
+            if(!visible)startup.wait(lacking!=ready078::Ready?lacking:ready078::Pose);
+            if(visible&&startup.accept((vs.viewStateFlags&followed)==followed,ps,GetTickCount64())){
                 auto midpoint=shared086::midpoint(ps[0],ps[1]);const auto result=gx_pose::validate(midpoint);
                 rejected|=result==gx_pose::Rejected;renormalized|=result==gx_pose::Renormalized;
-                if(!rejected){reference=midpoint;anchored=true;log("REFERENCE_READY");}
-                else{startup.stable=0;visible=false;}
+                if(!rejected){reference=midpoint;anchored=true;log(std::string("REFERENCE_READY")+(startup.limited?" after_limit=1":""));}
+                else{startup.wait(ready078::Pose);visible=false;}
             }
-            else{if(!visible)startup.stable=0;visible=false;}
+            else visible=false;
+            if(!anchored)report_wait(vs.viewStateFlags,count);
         }
         pose_receipt(rejected,renormalized);
         out.id=frame;out.display_time=timing.predictedDisplayTime;out.renderable=visible;out.reference=pod(reference);
@@ -356,6 +410,7 @@ struct Session {
         perf147.cpuRecord(frame,generation,"begin",timing.predictedDisplayTime,timing.predictedDisplayPeriod,timing.shouldRender!=0,perfStart147,Perf147::now());
         return out;
     }
+#include "snapshot110.inl"
 #include "frame_capture.inl"
     GxInput read_input() {
         demand(!fault,"XR_INPUT_FAULT");
@@ -363,7 +418,13 @@ struct Session {
         if(!begun)poll();
         demand(!terminal,"XR_TERMINAL");
         auto out=actions.read(running&&!terminal,state==XR_SESSION_STATE_FOCUSED);
+        if(actions.remap.menuSeen&&!psvr2MenuLogged){psvr2MenuLogged=true;log("XR_PSVR2 triangle_touch_r3_menu observed");}
+        if(actions.remap.shiftSeen&&!psvr2ShiftLogged){psvr2ShiftLogged=true;log("XR_PSVR2 dpad_shift observed");}
+        if(actions.physicalNew)log("XR_INPUT_PHYSICAL first_seen="+std::to_string(actions.physicalNew));
+        if(actions.modifierNew)log("XR_PSVR2 modifier_touch first_seen");
         if(steamVrInput)out.reserved|=GX_INPUT_STEAMVR;
+        if(missingMenu115)out.reserved|=16u;
+        for(unsigned h=0;h<2;++h){menuPull[h]=out.trigger[h];menuHold[h]=out.grip[h];}
         const uint64_t hapticNow=GetTickCount64();
         const bool freshRumble=rumbleTick&&hapticNow-rumbleTick<=200;
         spatialOwnerGate.input(hapticNow,freshRumble?nativeRumble.heavy:0,freshRumble?nativeRumble.light:0);
@@ -376,8 +437,8 @@ struct Session {
         std::array<XrView,2> v{{{XR_TYPE_VIEW},{XR_TYPE_VIEW}}};
         XrViewState vs{XR_TYPE_VIEW_STATE};uint32_t count=0;
         check(api.LocateViews(session,&li,&vs,2,&count,v.data()),"InputLocateViews");
-        constexpr XrViewStateFlags tracked=XR_VIEW_STATE_POSITION_VALID_BIT|XR_VIEW_STATE_ORIENTATION_VALID_BIT|XR_VIEW_STATE_POSITION_TRACKED_BIT|XR_VIEW_STATE_ORIENTATION_TRACKED_BIT;
-        if(count==2&&(vs.viewStateFlags&tracked)==tracked){
+        constexpr XrViewStateFlags valid=XR_VIEW_STATE_POSITION_VALID_BIT|XR_VIEW_STATE_ORIENTATION_VALID_BIT;
+        if(count==2&&(vs.viewStateFlags&valid)==valid){
             std::array<pose075::Pose,2> ps{pose(v[0].pose),pose(v[1].pose)};
             const auto left=gx_pose::validate(ps[0]),right=gx_pose::validate(ps[1]);
             bool rejected=left==gx_pose::Rejected||right==gx_pose::Rejected;
@@ -426,7 +487,9 @@ struct Session {
             f.display_time==timing.predictedDisplayTime&&camera&&out.size==sizeof(out)&&out.version==1,"AIM_FRAME_ABI");
         out={};out.size=sizeof(out);out.version=1;out.frame=frame;out.generation=generation;out.display_time=f.display_time;
         if(!visible||!anchored||state!=XR_SESSION_STATE_FOCUSED)return;
-        out.valid_mask=actions.locate(space,f.display_time,out.local,true);hand_world(f,camera,out);
+        out.valid_mask=actions.locate(space,f.display_time,out.local,true);
+        hudAimFrame=frame;hudAimMask=out.valid_mask;hudAim[0]=out.local[0];hudAim[1]=out.local[1];
+        hand_world(f,camera,out);
     }
     gx_scope_source::Cache scopeSources;
     bool scopeSourceCaptureEnabled=false; // no extra allocations/copies by default
@@ -446,7 +509,7 @@ struct Session {
             for(const auto&p:uiPixels)if(p.texture&&p.captured==frame&&gx_native_ui::handRoute(p.item.route)&&
                 gx_native_ui::routeHand(p.item.route)==h){if(source)conflict=true;source=&p;}
             if(!conflict&&source&&gx_native_ui::handItem(source->item)&&source->item.width<=uiMaxWidth&&source->item.height<=uiMaxHeight&&
-               gx_hand_display::fresh(h,source->captured,hudHandFrame,frame,hudHandMask,hudGrip[h],head))++hands;
+               (frontGuide116(source->item,h)||gx_hand_display::fresh(h,source->captured,hudHandFrame,frame,hudHandMask,hudGrip[h],head)))++hands;
         }
         for(const auto&p:uiPixels)if(p.texture&&p.captured==frame&&gx_ui_visibility::product(uiVisibility,p.item)&&!gx_native_ui::handRoute(p.item.route)&&
             !gx_native_ui::wantedItem(p.item)&&gx_native_ui::fitRoute(p.item)==GX_UI_PANEL&&
@@ -459,28 +522,38 @@ struct Session {
         return available-reserve;
     }
 #include "frame_finish.inl"
+#undef GX_SESSION_CAPTURE110
     void close() {
         perf147.close(context.Get());
         if(!api.module){reset_frame_presentation();return;}
         actions.stop_rumble();rumbleTick=0;close_scope_optics();scopeSources.close();scopeSourceCaptureEnabled=false;spatialOwnerGate=gx_haptic::ImmediateOwnerGate();
-        release_frame_images();
-        if(begun)finish(0,0,true);
+        try{release_frame_images();
+            if(begun&&!lost116)finish(0,0,true);
+        }catch(...){if(!lost116)throw;}
+        if(lost116){begun=false;log("XR_LOSS teardown=destroy_only");}
         close_theatre(); // its views of the eye swapchain images go first
         close_eye_chain(); // 167-neural B2: before the swapchains it draws into
         close_overlay();
         close_wrist();
         close_weapon_hud();
         close_hand_contexts();close_buttons_layer();close_fade_layer();close_native_ui();
-        if(session&&running&&!terminal){check(api.RequestExitSession(session),"RequestExit");auto deadline=GetTickCount64()+2000;while(running&&GetTickCount64()<deadline){poll();if(running)Sleep(1);}demand(!running,"XR_EXIT_TIMEOUT");}
+        if(session&&running&&!terminal){
+            XrResult r=frameResult116(api.RequestExitSession(session));
+            if(!lost116)check(r,"RequestExit");
+            const auto deadline=GetTickCount64()+2000;
+            while(running&&!terminal&&GetTickCount64()<deadline){poll();if(running&&!terminal)Sleep(1);}
+            demand(!running||terminal,"XR_EXIT_TIMEOUT");
+        }
         destroy_scope_panel();reset_frame_presentation();
         destroy_panel();
-        for(auto&e:eyes){e.images.clear();if(e.swap){check(api.DestroySwapchain(e.swap),"DestroySwapchain");e.swap={};}}
+        for(auto&e:eyes){e.images.clear();if(e.swap){retire(api.DestroySwapchain(e.swap),"DestroySwapchain");e.swap={};}}
         if(stage_space){api.DestroySpace(stage_space);stage_space={};locate_floor=nullptr;} // build165 item 18: never a fault
-        if(head_space){check(api.DestroySpace(head_space),"DestroyHeadSpace");head_space={};}
+        if(head_space){retire(api.DestroySpace(head_space),"DestroyHeadSpace");head_space={};}
+        actions.lost=lost116;
         actions.close_spaces(); // action spaces are session children, destroy BEFORE session.
-        if(space){check(api.DestroySpace(space),"DestroySpace");space={};}if(session){check(api.DestroySession(session),"DestroySession");session={};}
+        if(space){retire(api.DestroySpace(space),"DestroySpace");space={};}if(session){retire(api.DestroySession(session),"DestroySession");session={};}
         actions.close();
-        if(instance){check(api.DestroyInstance(instance),"DestroyInstance");instance={};}context.Reset();device.Reset();api.Unload();log("CLOSED submitted="+std::to_string(submitted)+" menu_frames="+std::to_string(menu_frames)+" theatre_frames="+std::to_string(theatre_frames));
+        if(instance){demand(api.DestroyInstance!=nullptr,"XR_DESTROY_UNAVAILABLE");retire(api.DestroyInstance(instance),"DestroyInstance");instance={};}context.Reset();device.Reset();api.Unload();log("CLOSED submitted="+std::to_string(submitted)+" menu_frames="+std::to_string(menu_frames)+" theatre_frames="+std::to_string(theatre_frames));
     }
 };
 }

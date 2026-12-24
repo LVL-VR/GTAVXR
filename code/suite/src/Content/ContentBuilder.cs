@@ -9,6 +9,7 @@ using System.Xml.Linq;
 namespace GtavxrSuite.Content {
     public sealed class BuildOptions {
         public HashSet<string> Off=new HashSet<string>();   // traffic | peds | police | scenarios | driving_ai
+        public bool OnlineMaps;                              // enabled for this launch, including script requirements
         public bool ScenariosFull;                           // "WoV completo": WoV's regions even where they drop 3889 Story points
         public string DensitySource;                         // source whose density / streaming values can be dropped (WoV Plus)
         public bool SourceDensity=true,SourceStreaming;      // its density on, its streaming buffers off (VR memory risk)
@@ -175,7 +176,7 @@ namespace GtavxrSuite.Content {
             return n;
         }
         // popcycle.dat rows: 10 numbers (#Peds #Scenario #Cars #prkdcrs #lowprkdcrs PercCopCars PercCopPed MaxScenPeds
-        // MaxScenVehs MaxPreAssignedParked), then "peds" groups, then "cars" groups (Peds/PopCycle.cpp). One part of each row
+        // MaxScenVehs MaxPreAssignedParked), then "peds" groups, then "cars" groups. One part of each row
         // of a schedule goes back to the same row of the 3889 schedule; a schedule 3889 lacks or with other rows stays.
         static readonly Dictionary<string,int[]> PopCols=new Dictionary<string,int[]>{{"peds",new[]{0,1,7}},{"cars",new[]{2,3,4,8,9}},{"cops",new[]{5,6}}};
         static int Popcycle(List<string> lines,List<string> baseLines,string part){
@@ -354,12 +355,13 @@ namespace GtavxrSuite.Content {
         static void Fail(List<string> failures,string target,List<string> problems){foreach(var p in problems.Take(3))failures.Add(target+": "+p);}
 
         // ---------------------------------------------------------------- class C (mods_resources.py main)
+        readonly List<string> unsupported=new List<string>();   // file types only GTA's own archives can hold: listed, never silent
         List<Dictionary<string,object>> ClassC(List<Dictionary<string,object>> notA,string filesDir){
             var rows=new List<Dictionary<string,object>>();int n=0;
             foreach(var x in notA){
                 progress("resources",n++,notA.Count);
                 string t=(string)x["target"],archive=(string)x["archive"];string ext=t.Substring(t.LastIndexOf('.')+1);
-                if(ext!="ymt"&&ext!="ymap"&&ext!="ynd"&&ext!="awc"&&ext!="ydr"&&ext!="ybn")continue;
+                if(ext!="ymt"&&ext!="ymap"&&ext!="ynd"&&ext!="awc"&&ext!="ydr"&&ext!="ybn"){unsupported.Add(archive+"|"+t);continue;}
                 // a PSO merge this version cannot read as XML: the game keeps its own file (not a whole-resource swap)
                 if(x.ContainsKey("pso_only"))continue;
                 string mod=((List<string>)x["mods"]).Last();   // the last mod that writes the file wins (whole file)
@@ -529,12 +531,16 @@ namespace GtavxrSuite.Content {
                     var m=Regex.Match((string)e["archive"],@"^x64/audio/sfx/([A-Za-z0-9_]+)\.rpf$");
                     if(!m.Success)throw new InvalidDataException("audio archive "+e["archive"]);
                     AddFile(r,byKey,"audio:/sfx/"+m.Groups[1].Value+"/",name,src,"classc-audio",cat);
+                }else if(RscVer(src)==0){
+                    // Only compiled resources can replace a streamed file by name (NaturalVision's carcols.ymt is not one).
+                    skipped.Add(new Dictionary<string,object>{{"target",t},{"category",cat},{"reason",Unsupported}});
                 }else if(region){
                     string rel="levels/gta5/scenario/"+name;AddFile(r,byKey,"platform:/",rel,src,"classc-region",cat);Stream(r,byKey,name,"platform:/",rel);
                 }else{
                     string rel="gtavxr_streamed/"+name;AddFile(r,byKey,"platform:/",rel,src,"classc-streamed",cat);Stream(r,byKey,name,"platform:/",rel);
                 }
             }
+            foreach(string t in unsupported)skipped.Add(new Dictionary<string,object>{{"target",t},{"reason",Unsupported}});
             var packs=sources.SelectMany(s=>s.Packs).ToList();
             foreach(var p in packs){
                 if(!Regex.IsMatch(p.Name,"^[A-Za-z0-9_]+$"))throw new InvalidDataException("bad pack name "+p.Name);
@@ -548,6 +554,20 @@ namespace GtavxrSuite.Content {
                 AddFile(r,byKey,"common:/","data/dlclist.xml",own,"dlclist","pack");
             }
             PackRules(r,byKey,devices,profile,rules);
+            var mapReasons=MapPoolPolicy.Reasons(r.Files,opt.OnlineMaps,()=>GtaKeys.Load(game.GameDir));
+            if(mapReasons.Count>0){
+                byKey.TryGetValue("common:/\u0001data/gameconfig.xml",out gc);
+                string where;
+                byte[] original=gc==null?game.BaseOf("update/update.rpf","common/data/gameconfig.xml",out where):File.ReadAllBytes(gc.Source);
+                if(original==null)throw new InvalidDataException("MAP_POOL_CONFIG: gameconfig.xml missing");
+                string text=Encoding.UTF8.GetString(original);
+                string adjusted=MapPoolPolicy.Apply(text,gcChanges);
+                string own=Path.Combine(profile,"map-gameconfig.xml");
+                File.WriteAllBytes(own,new UTF8Encoding(false).GetBytes(adjusted));
+                if(gc==null)AddFile(r,byKey,"common:/","data/gameconfig.xml",own,"map pool policy","map");
+                else {gc.Source=own;gc.Bytes=new FileInfo(own).Length;gc.What="merged (map pool policy)";}
+            }
+            report["map_pool_policy"]=new { active=mapReasons.Count>0, minimum=MapPoolPolicy.Minimum, maximum=MapPoolPolicy.Maximum, reasons=mapReasons };
             if(r.Mounts.Count>MaxMounts||r.Files.Count>MaxFiles||r.Streams.Count>MaxStreams)throw new InvalidDataException("content limits: "+r.Mounts.Count+" mounts, "+r.Files.Count+" files, "+r.Streams.Count+" streams");
             var lines=new List<string>{"GTAVXR_CONTENT 1"};
             lines.AddRange(r.Mounts.Items.Select(m=>"M\t"+m.Key+"\t"+m.Value));
@@ -563,6 +583,7 @@ namespace GtavxrSuite.Content {
             File.WriteAllText(Path.Combine(outDir,"build-report.json"),Json.Encode(report));
             return r;
         }
+        internal const string Unsupported="FORMAT_NOT_SUPPORTED";
         void Stream(BuildResult r,Dictionary<string,ContentFile> byKey,string name,string mount,string rel){
             ContentFile f;
             if(!byKey.TryGetValue(mount.ToLowerInvariant()+"\u0001"+rel.ToLowerInvariant(),out f)||f.RscVer==0)throw new InvalidDataException("stream target is not a listed resource: "+name);

@@ -2,6 +2,8 @@
 
 This guide uses the default **Quest Touch** bindings. **L3** and **R3** mean pressing the left or right thumbstick inward. **Tilt** means moving a stick in a direction. The **grip** is the side button, and the **trigger** is the index-finger button. **Menu** is on the left controller. In-game prompts reflect the current context and any bindings you have changed. [Compatibility](COMPATIBILITY.md)
 
+[Story cameras and mission-specific controls](STORY_MODE.md) · [Weapon settings](VR_MENU.md) · [Short recordings](TROUBLESHOOTING.md#short-recordings)
+
 ## Open the VR menu and recenter
 
 | Active runtime | Open or close the VR menu | Recenter the view |
@@ -13,18 +15,20 @@ The two-stick shortcut needs both stick clicks. Start the two presses within abo
 
 ## Your first few minutes
 
+For hands-on help, open **VR Menu → Learn to play**. You can [practice a single topic or pause the tutorial](VR_MENU.md#learn-to-play) and [place the GPS on your dashboard](VR_MENU.md#practice-with-the-dashboard-map).
+
 1. Enter Story Mode. If VR is off, focus the GTA window and press **F10**. Press **F10** by itself to switch between flatscreen and VR.
 2. Face forward and [recenter the view](#open-the-vr-menu-and-recenter). To adjust standing and seated height separately, open **Settings → Calibration → Height** in the VR menu. [Calibration help](TROUBLESHOOTING.md#recenter-the-view)
-3. In the VR menu, open **Settings → Movement** to choose smooth or snap turning and whether movement follows your headset or hand. Use **Return to Game** or the same menu shortcut to close the menu.
-4. On foot, tilt the left thumbstick to move and the right thumbstick to turn. To check head tracking, look around and move slightly within your play area. [VR menu and Trainer](VR_MENU.md)
+3. In the VR menu, open **Settings → Movement** to choose smooth or snap turning and whether movement follows your headset or hand. Use **Resume** or the same menu shortcut to close the menu.
+4. On foot, tilt the left thumbstick to move and the right thumbstick to turn. To check head tracking, look around and move slightly within your play area. [VR menu and Cheat Menu](VR_MENU.md)
 
 ## Default controls
 
 | Action | Control |
 | --- | --- |
-| Open or close the VR menu | Use the [menu shortcut for your runtime](#open-the-vr-menu-and-recenter). **Game Menu** in the VR menu opens the GTA pause menu. |
+| Open or close the VR menu | Use the [menu shortcut for your runtime](#open-the-vr-menu-and-recenter). **GTA menu** in the VR menu opens the GTA pause menu. |
 | Recenter quickly | See the [runtime shortcuts](#open-the-vr-menu-and-recenter). Outside SteamVR, quick recenter works standing or seated. A menu or phone that takes control during the gesture cancels it. |
-| Navigate a menu | Use a thumbstick to highlight a row or change a value, **A** to select, and **B** to go back. Release the buttons and center the thumbstick when opening the menu. |
+| Navigate a menu | Use the right stick to highlight a row or change a value with the default [iFruit XR settings](VR_MENU.md#ifruit-xr), **A** to select, and **B** to go back. Release the buttons and center the thumbstick when opening the menu. |
 | Move and turn on foot | Use the left thumbstick to move and the right thumbstick to turn. Adjust turning and movement direction under **Movement**. |
 | Context actions | Hold **L3** and press **A** for the primary action or **B** for the secondary action. Follow the in-game prompt for the current situation. |
 | Enter or leave stealth mode | On foot, briefly click **L3** once. Close the phone, weapon wheel, and menus first. |
@@ -33,20 +37,48 @@ The two-stick shortcut needs both stick clicks. Start the two presses within abo
 | Use the virtual D-pad | Outside the phone, press **L3 and R3**, keep them pressed and tilt the right thumbstick in the desired direction. Release both clicks to exit D-pad mode. In SteamVR, keep the sticks centered throughout the gesture to open the VR menu instead. In other runtimes, the centered gesture recenters the view. |
 | Enter or exit a vehicle | Press **Y** with the standard bindings when the game allows it. |
 | Switch the driving camera | While driving, click **R3** twice within about 0.3 seconds to switch between the cockpit and third-person views. Close the phone, weapon or radio wheel, and any open menu first. Keep **L3** and **Menu** released. |
-| Switch protagonists | Open **VR Menu → Story Character** and choose an available protagonist. For the first switch to Trevor in the prologue, use a standard gamepad or keyboard and mouse. [First session](FIRST_SESSION.md#starting-a-new-game) |
-| Remap buttons | Open **VR Menu → Settings → Controller buttons** and choose the on-foot, vehicle, or aircraft layout. For gestures and aircraft weapons, use [VR action bindings](#vr-action-bindings). |
+| Switch protagonists | Open **VR Menu → Switch character** and choose an available protagonist. The first permitted switch to Trevor at the prologue guard checkpoint is automatic in 1.1.0; keyboard/gamepad remains the fallback. [First session](FIRST_SESSION.md#starting-a-new-game) |
+| Remap buttons | Open **VR Menu → Settings → Controller buttons** and choose the on-foot, vehicle, or aircraft layout. For gestures and aircraft weapons, use [VR action bindings](#vr-gestures). |
 
 ## Remap GTA pad buttons
 
-Open **VR Menu → Settings → Controller buttons**. Choose **On foot**, **Vehicle**, or **Aircraft** with left or right. Highlight **A, B, X, Y, Left stick click**, or **Right stick click** and use left or right to set the pad input GTA receives. **Capture button** jumps to the row for the next supported button you press.
+Open **VR Menu → Settings → Controller buttons**. Choose **On foot**, **Vehicle**, or **Plane** with left or right. Highlight **A, B, X, Y, Left stick click**, or **Right stick press** and use left or right to set the pad input GTA receives. **Find a button** jumps to the row for the next supported button you press.
 
-The pad targets include the original input, A/B/X/Y, the left and right bumpers, L3/R3, Back, the four D-pad directions, or Off. **Copy to the other contexts** copies the current layout to both other contexts. **Reset this context** restores only the current layout. The layout is saved with the profile.
+The pad targets include the original input, A/B/X/Y, the left and right bumpers, L3/R3, Back, the four D-pad directions, or Off. **Copy to the other two** copies the current layout to both other contexts. **Reset these buttons** restores only the current layout. The layout is saved with the profile.
 
-Use **VR action bindings** for the seven GTAVXR shortcuts below. The controller maps leave the axes, physical grip gestures, weapon-hand firing, phone navigation, and the VR menu and quick-recenter shortcuts on their original inputs. Use **Free hand buttons** for [weapon support and reload parts](#using-either-hand-and-dual-wielding). Use **Suite → Settings → SteamVR menu key** for the SteamVR keyboard shortcut.
+Use **VR gestures** for the seven GTAVXR shortcuts below. The controller maps leave the axes, physical grip gestures, weapon-hand firing, phone navigation, and the VR menu and quick-recenter shortcuts on their original inputs. Use **Hold with the second hand** for [weapon support and reload parts](#using-either-hand-and-dual-wielding). Use **Suite → Settings → SteamVR menu key** for the SteamVR keyboard shortcut.
 
-## VR action bindings
+### Driving with the phone
 
-Open **VR Menu → Settings → Controller buttons → VR action bindings**. Highlight an action, then use left or right to cycle the available button and gesture combinations. The menu offers **A, B, X, Y, L3, and R3**. These settings are saved per profile. **Reset VR actions** restores the defaults in the table. The separate GTA pad maps remain available from **Controller buttons**.
+Open **Settings → Vehicles → Driving controls**. **Drive with the phone open** starts on. In the driver seat, use the left hand or left stick to steer, the usual triggers for throttle and brake, and the right stick with A and B to navigate. The right hand leaves the controls while the phone owns it. Back out of the app, close the phone and release the controls to resume normal right-hand input. Turning the option off keeps the previous driving support for calls. Passengers, aircraft and mission restrictions stay under game control.
+
+**Put the weapon away when getting in** starts on. When you get into an ordinary car or onto a motorcycle, use grip at the wheel or handlebar. To draw a gun, bring your right hand to your right shoulder, hold grip, choose a weapon with the stick while holding grip, then release grip and center the right stick. Keep your left hand on the wheel if you like. Release the accelerator before aiming. Squeeze grip again away from the steering control to aim and press the trigger to fire. Releasing grip keeps the confirmed selection. Opening and closing the wheel without choosing a weapon keeps your hands empty if you entered unarmed. The left shoulder opens the radio. Loading directly into a seat, mounted weapons and mission restrictions have separate rules.
+
+ Grip behavior and sensitivity are separate for steering wheels, motorbike handlebars and bicycles. Hold is the default. With Toggle, press and release Grip at the control to attach one hand. Press again to detach it. Tracking loss releases the hand. Sensitivity starts at 100% and ranges from 25% to 200%.
+
+### Movement shortcuts
+
+Open **Settings → Movement → Movement shortcuts**. The following shortcuts start off.
+
+- **Auto sprint** uses forward input on foot. The initial threshold is 90%. It releases five percentage points below your chosen threshold.
+- **Sneak: right stick down** adds one press on foot. Center the stick to rearm. The existing stealth binding stays available.
+- **D-pad with the thumb rest** requires a runtime that exposes left thumbrest touch. Center the right stick, rest the left thumb and tilt the right stick. If touch is unavailable, use the existing two-click D-pad.
+- **Characters: hold down** works with the D-pad. Hold down until the Story wheel appears, center the right stick while keeping the modifier held, point to a character and release the modifier. The game decides which characters are available. **VR Menu → Switch character** remains available.
+- **Automatic switch in the Prologue** starts on independently of the four shortcuts. Turn it off for manual switching at the first checkpoint.
+
+PSVR2 Sense users: see the [PSVR2 bindings and menu guide](PSVR2.md).
+
+### Drive and shoot
+
+1. Keep your left hand on the wheel. Reach over your right shoulder, hold **grip**, choose a weapon with that stick and release.
+2. Hold the **right grip** away from the wheel to aim. The right trigger now fires instead of accelerating.
+3. Push the **left stick** up to accelerate and down to brake or reverse while you aim.
+
+The left stick does this only while the right hand aims. Turn it off under **Vehicles → Accelerate while aiming**. **Learn to play → Driving** shows it too.
+
+## VR gestures
+
+Open **VR Menu → Settings → Controller buttons → VR gestures**. Highlight an action, then use left or right to cycle the available button and gesture combinations. The menu offers **A, B, X, Y, L3, and R3**. These settings are saved per profile. **Reset gestures** restores the defaults in the table. The separate GTA pad maps remain available from **Controller buttons**.
 
 | Action | Default | What you can change |
 | --- | --- | --- |
@@ -68,23 +100,29 @@ The menu skips conflicting choices in overlapping contexts. Tap and double-tap c
 2. While holding the grip, tilt **that hand's thumbstick** toward the weapon category you want. Click the stick inward to cycle through the weapons in the highlighted category.
 3. Release the grip to equip the selected weapon in the hand that opened the wheel.
 
+You can also click the stick while centered to cycle within the active category. Wait for the weapon to be highlighted before releasing the grip. A closed menu, canceled choice or lost tracking does not authorize a new selection. Vehicle restrictions on available weapons still apply.
+
 To **holster or draw the last weapon used in that hand**, reach over the same shoulder, then give the grip a quick press and release with the thumbstick centered. In a vehicle, use your **right shoulder** to open the weapon wheel and your **left shoulder** to open the radio wheel.
 
 If the wheel does not open, close the VR menu, check that motion controls are enabled, then release the grip and press it again once your hand is over your shoulder.
+
+### Original Railgun
+
+In realistic reload mode, fire the loaded round, hold the charging handle with your free hand, pull it fully back and release. With a spare round, this lets the game load one round. Touching the handle or pulling it partway is insufficient. Use your configured weapon interaction button (grip by default). If the weapon is empty, check your reserve. The XM3 uses its previous reload sequence.
 
 ## Using either hand and dual-wielding
 
 - **Choose a hand.** Open the wheel with your left hand to equip a weapon on the left or with your right hand to equip it on the right. Aim with the hand holding the weapon and fire with that hand's **trigger**.
 - **Equip two weapons.** On foot, equip a compatible weapon in one hand, then equip a second compatible weapon using the other hand's wheel. Each trigger fires the weapon in its own hand.
-- **Pass a compatible weapon to your other hand.** Hold the grip on the weapon hand. Bring your empty hand to the weapon's grip and squeeze its grip button, hold both grips briefly, then release the original hand's grip while keeping the receiving grip held. Keep the giving hand's trigger and the receiving hand's support button released. With **Grip for support**, squeeze the receiving hand's trigger instead of its grip. Use the weapon wheel to equip either hand if the transfer is unavailable.
-- **Support one weapon.** Bring your free hand to the support point and hold that hand's **trigger**. For compatible pistols and compact SMGs, enable **VR Menu → Settings → Weapons → Support on one-handed guns**.
+- **Pass a compatible weapon to your other hand.** Hold the grip on the weapon hand. Bring your empty hand to the weapon's grip and squeeze its grip button, hold both grips briefly, then release the original hand's grip while keeping the receiving grip held. Keep the giving hand's trigger and the receiving hand's support button released. With support set to **With Grip**, squeeze the receiving hand's trigger instead of its grip. Use the weapon wheel to equip either hand if the transfer is unavailable.
+- **Support one weapon.** Bring your free hand to the support point and hold that hand's **trigger**. For compatible pistols and compact SMGs, enable **VR Menu → Settings → Weapons → Two hands on small guns**.
 - **Adjust the weapon or support position.** Open **VR Menu → Settings → Calibration** and choose the weapon or support grip for the relevant side. The left-hand settings follow the right-hand settings until you set separate values. [Calibration options](VR_MENU.md#vr-settings)
 
-Under **Settings → Weapons → Free hand buttons**, you can exchange the free hand's support and reload-part buttons. The instructions below use the default controls. With **Grip for support**, use the free-hand trigger for the steps that use its grip to hold a reload part or take ammunition. Keep using the usual weapon-hand latch, hammer and fire controls. World-object grabs, holsters, driving and melee keep their own controls. [Free-hand weapon buttons](VR_MENU.md#choose-the-free-hand-weapon-buttons)
+Under **Settings → Weapons → Hold with the second hand**, you can exchange the free hand's support and reload-part buttons. The instructions below use the default controls. With support set to **With Grip**, use the free-hand trigger for the steps that use its grip to hold a reload part or take ammunition. Keep using the usual weapon-hand latch, hammer and fire controls. World-object grabs, holsters, driving and melee keep their own controls. [Free-hand weapon buttons](VR_MENU.md#choose-the-free-hand-weapon-buttons)
 
 ### Reloading
 
-Under **VR Menu → Settings → Weapons → Reload per family**, select **Quick** or **Realistic** from the modes available for the family. Press **B** for Quick reload with the default bindings. With two weapons equipped, use Quick reload. For physical reload with a single weapon in your left hand, enable **Realistic in the left hand**. Turn on **Reload help glow** to locate the interactive parts and ammo.
+Under **VR Menu → Settings → Weapons → Reload by weapon type**, select **Quick** or **Realistic** from the modes available for the family. Press **B** for Quick reload with the default bindings. With two weapons equipped, use Quick reload. For physical reload with a single weapon in your left hand, enable **Realistic reload, left hand**. Turn on **Light up the reload** to locate the interactive parts and ammo.
 
 #### Unlock a cylinder or hinged action
 
@@ -112,7 +150,7 @@ For a **Heavy Revolver**, **Heavy Revolver Mk II**, **Double-Action Revolver**, 
 ### Aiming aids and throwables
 
 - **Scope zoom.** While looking through a compatible scope, tilt the **right thumbstick** up or down to change magnification. Set the scope view and eye under **VR Menu → Settings → Weapons → Sniper scope**.
-- **Laser sight.** Open **VR Menu → Trainer → Weapon Options → Laser Sight** and enable **Toggle**. [Laser sight settings](VR_MENU.md#enable-the-laser-sight)
+- **Laser sight.** Open **VR Menu → Cheat Menu → Weapon Options → Laser Sight** and enable **Toggle**. [Laser sight settings](VR_MENU.md#enable-the-laser-sight)
 - **Throw an equipped item.** On foot, equip a supported throwable, hold the trigger on the hand holding it, then release the trigger while making the throw. This uses the held item's controls. Use grip to release loose objects picked up from the world.
 - **Two-hand throwable gesture.** Some equipped items, such as the GTA grenade or flare, also respond to the empty hand. Bring that controller next to the virtual item, squeeze its **grip**, and pull it away. Then use the holding hand's trigger or grip to release the virtual item during the throw.
 - **Manual detonation.** On foot with a compatible remote-detonated weapon equipped, squeeze the **left grip** to detonate a placed charge when the game allows it. Close the VR menu and keep your hand away from the holster gesture.
@@ -123,27 +161,46 @@ For a **Heavy Revolver**, **Heavy Revolver Mk II**, **Double-Action Revolver**, 
 | --- | --- |
 | **Grab or release an object** | Bring an empty hand near an object you can grab. Hold that hand's **grip** to pick it up. Release the grip to let go. |
 | **Throw a held object** | Move your hand in the direction you want to throw and release the **grip** during the motion. The object carries the momentum it gained as you moved it. |
-| **Push an object** | Touch it with an empty hand and move your hand in the direction you want it to go. Adjust **Contact push** if you want a different amount of force. |
+| **Push an object** | Touch it with an empty hand and move your hand in the direction you want it to go. Adjust **Push** if you want a different amount of force. |
 | **Close your fist** | With no weapon equipped, squeeze the **trigger** of an empty hand. That hand blends into the game's closed-fist pose and opens again when you release the trigger. Each hand works on its own. This changes the hand pose. A hand that holds a weapon, an object, the phone or the steering wheel keeps its own pose, and the driver's triggers stay the throttle and the brake. |
 | **Guard against a melee attack** | On foot and unarmed, raise both free tracked hands in front of your face and hold both triggers. Keep the guard up briefly. It can block supported melee attacks from in front of you. |
-| **Punch with an empty hand** | Hold that hand's **grip and trigger**, then make the punching motion. The trigger closes the fist you see and the grip with the trigger arms the strike. Adjust **Strike speed** under **Physics → Advanced**. |
-| **Strike with a held weapon** | Enable **Gun-butt strikes** under **Settings → Weapons** to strike with a held pistol or rifle. **Weapons vs world** controls how held weapons collide with the environment and push loose objects. |
-| **Adjust force** | Open **VR Menu → Settings → Physics**. **Grab / hold** controls grip strength, **Contact push** controls pushing force, and **Body effort** controls the force your body can apply. |
-| **Reach for a light object while crouching** | With **Soft legs** enabled, lower your head and reach for the object. To adjust how far you need to lower your head for the soft-leg contact rule, use **Physics → Advanced → Crouch (soft legs)**. The default is 30 cm. |
-| **Reduce contact from your legs** | Enable **Soft legs** under **Physics** to keep your feet from pushing loose objects or bodies on the ground. |
+| **Punch with an empty hand** | Hold that hand's **grip and trigger**, then make the punching motion. The trigger closes the fist you see and the grip with the trigger arms the strike. Adjust **Punch speed** under **Physics → Advanced**. |
+| **Strike with a held weapon** | Enable **Strike with the weapon** under **Settings → Weapons** to strike with a held pistol or rifle. **Weapons touch the world** controls how held weapons collide with the environment and push loose objects. |
+| **Adjust force** | Open **VR Menu → Settings → Physics**. **Grab and hold** controls grip strength, **Push** controls pushing force, and **Body strength** controls the force your body can apply. |
+| **Reduce contact from your legs** | Enable **Light feet** under **Physics** to keep your feet from pushing loose objects or bodies on the ground. |
 
 Physical interactions depend on the hand and the object. If you cannot grab something, use an empty hand, release the grip, then press it again near the object. [Physics settings](VR_MENU.md#vr-settings)
 
 ## Vehicles, flight, and parachutes
 
-- **Driving.** Turn on **VR Menu → Settings → Vehicles → Tracked steering**. Reach for the wheel, hold the **grip** button, and move your hand to steer. If it stops tracking your hand, release and re-grab the wheel. With standard bindings, use the **right trigger** to accelerate and the **left trigger** to brake.
-- **Aim from the driver's seat.** In a supported vehicle, hold the **right grip** to aim and use the **right trigger** to fire a supported weapon. With **Stick throttle while aiming** enabled, push the left stick up to accelerate or down to brake and reverse.
+- **Driving.** Turn on **VR Menu → Settings → Vehicles → Steer with your hands**. Reach for the wheel, hold the **grip** button, and move your hand to steer. If it stops tracking your hand, release and re-grab the wheel. With standard bindings, use the **right trigger** to accelerate and the **left trigger** to brake.
+- **Aim from the driver's seat.** In a supported vehicle, hold the **right grip** to aim and use the **right trigger** to fire a supported weapon. With **Accelerate while aiming** enabled, push the left stick up to accelerate or down to brake and reverse.
 - **Third-person driving.** Double-click **R3** from the driver's seat. Click it twice again to return to the cockpit. Use the thumbsticks and triggers for vehicle input in third person. Tracked steering and cockpit hand interactions are available in first person.
 - **Vehicle doors and hatches.** With an empty tracked hand, reach for a supported door handle or movable panel. Squeeze the **grip**, move the part with your hand, and release to let go. This depends on the vehicle and whether the part is accessible. Use **Y** for standard entry or exit.
 - **Break a side window.** In GTA, make a quick strike into supported side glass with a free tracked hand. Release any door, panel, or object before striking.
 - **Front windows.** From the cockpit, use an empty hand to grip an interior door panel. While holding it, center the sticks, then tilt the left stick for the left front window or the right stick for the right front window. Tilt down to lower and up to raise the glass on supported vehicles.
 - **Radio.** Reach over your left shoulder and hold the **left grip** in a vehicle to open the radio wheel. Tilt that thumbstick to select a station and release the grip to confirm. See **Settings → Vehicles** for additional stations.
-- **Planes and helicopters.** With **Tracked steering** enabled, reach for the cockpit control and hold the **grip** to move it with your hand in supported aircraft. If the cockpit has a separate throttle, use the left hand to grip and move it while steering with the right hand. Use **Vehicles → Planes and helicopters** to adjust sensitivity and stick pitch inversion. In armed aircraft, **X** cycles weapons. Fire with **A**, or with the **right trigger** while holding the physical throttle. You can remap the **Aircraft** layout separately.
-- **Parachute.** Select **Normal** or **Immersive** under **VR Menu → Settings → Movement → Parachute**. In **Immersive**, bring an empty hand to the visible ripcord during freefall, hold the **grip**, and pull. Once the chute is open, grip the steering handles and pull down on the side you want to turn toward. In **Normal**, **A** deploys the parachute with standard bindings. The same menu offers camera and automatic deployment settings.
+- **Planes and helicopters.** With **Steer with your hands** enabled, reach for the cockpit control and hold the **grip** to move it with your hand in supported aircraft. If the cockpit has a separate throttle, use the left hand to grip and move it while steering with the right hand. Use **Vehicles → Planes and helicopters** to adjust sensitivity and stick pitch inversion. In armed aircraft, **X** cycles weapons. Fire with **A**, or with the **right trigger** while holding the physical throttle. You can remap the **Plane** layout separately.
+- **Parachute.** Select **With buttons** or **By hand** under **VR Menu → Settings → Movement → Parachute**. In **By hand** mode, bring an empty hand to the visible ripcord during freefall, hold the **grip**, and pull. Once the chute is open, grip the steering handles and pull down on the side you want to turn toward. In **With buttons** mode, **A** deploys the parachute with standard bindings. The same menu offers camera and automatic deployment settings.
 
 If a mission action does not work with motion controllers, press **F10**, complete it with a keyboard and mouse or a standard gamepad, then press **F10** again to return to VR. [North Yankton prologue](FIRST_SESSION.md#starting-a-new-game)
+
+## Physical impact and trigger release in 1.1.0
+
+A valid physical punch plays the native fist-impact sound. Closed fists and an eligible open-hand strike use the existing contact, velocity and cooldown checks; resting a hand on someone does not create a punch. Armed melee keeps its own sounds.
+
+In realistic reloads, if you pull and hold the trigger while the weapon cannot fire, release it after finishing the reload, then pull again. Finishing the reload does not fire. Automatic weapons keep their usual behavior.
+
+## Optional movement inputs in 1.1.0
+
+Open **VR Menu → Settings → Movement**. **Auto sprint** yields to button presses, grips, triggers, cover, stealth and reloads. **Jump: right stick up** is off by default. Turn it on to jump on foot with a fresh upward tilt of the right stick. Horizontal turning remains available. Return the stick to neutral after a menu, tracking interruption or seat change. The menu/recenter stick-click chord keeps its existing priority.
+
+**Bicycle jump** defaults to **As usual**. Choose a separate supported button or **Right stick up** to charge while held and release to jump. Buttons already used by vehicle VR actions or still mapped to pedalling/vehicle exit are skipped. If you later change those action bindings to create a conflict, the bicycle override stays inactive until you choose a free source; the native mapping remains available. This does not add jumping to unsupported bicycles or remove GTA's restrictions on fixies, braking, wheelies or stoppies. Bike jumping and on-foot jumping are separate settings.
+
+**Walking direction → Hand** now applies to sprinting as well as walking. A hand pointing almost vertically, missing tracking or an unavailable hand keeps the normal safe fallback.
+
+## Weapon stability and vehicle entry in 1.1.0
+
+Under **VR Menu → Settings → Weapons**, **Steady aim** defaults to 50%. Increase it for more fine-motion smoothing; set it to 0 to disable this added filter. Quick deliberate movement follows without the fine-motion delay. With both hands on the weapon the filter is stronger, for pistols and rifles. The same filtered pose feeds weapon drawing, aiming and scope pose, before native recoil and collision corrections. This setting does not smooth the headset, melee weapons or thrown objects.
+
+After a normal vehicle entry completes, GTAVXR selects unarmed once so a grip near the wheel or handlebar can acquire it. You can select a gun afterwards. Loading directly into a seated save, aircraft, mounted weapons and blocked/scripted weapon choices are preserved. Gripping a control takes priority over merely preparing a hand weapon; actually holding its fire trigger or using the phone keeps that hand occupied.

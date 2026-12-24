@@ -4,6 +4,7 @@
 #include "haptics.h"
 #include "haptic_publication.h"
 #include "pose_validation.h"
+#include "psvr2_input.h"
 #include <windows.h>
 #include <openxr/openxr.h>
 #include <array>
@@ -14,6 +15,10 @@
 #include <cmath>
 
 namespace native_xr {
+struct XrError:std::runtime_error {
+    XrResult result;
+    XrError(XrResult r,const std::string&what):std::runtime_error(what),result(r){}
+};
 // GTAVXR-owned implementation. Routing/API semantics: pinned5VR XRActionManager and
 // Khronos Touch profile. No imported game code or driver/OS input emulation.
 class Actions {
@@ -33,22 +38,32 @@ class Actions {
     PFN_xrDestroySpace destroySpace{};
     PFN_xrApplyHapticFeedback applyHaptic{};
     PFN_xrStopHapticFeedback stopHaptic{};
+    PFN_xrGetCurrentInteractionProfile currentProfile{};
+    PFN_xrPathToString pathString{};
+    PFN_xrEnumerateBoundSourcesForAction boundSources{};
+    PFN_xrGetInputSourceLocalizedName sourceName{};
     XrInstance instance{};
     XrSession session{};
     XrActionSet set{};
     XrPath hands[2]{};
-    XrAction stick{},trigger{},grip{},primary{},secondary{},click{},menu{};
+    XrAction stick{},trigger{},grip{},primary{},secondary{},click{},menu{},secondaryTouch{},dpadShift{};
     XrAction gripPose{},aimPose{};XrSpace gripSpaces[2]{},aimSpaces[2]{};bool synced=false;
-    XrAction rumble{};bool rumbling[2]={false,false};
+    XrAction rumble{};bool rumbling[2]={false,false};uint64_t retryStop115[2]={};
     gx_haptic::HapticPublication hapticPublication;
     uint32_t activeMask=0;
 public:
+    gx_psvr2::Remap remap;
+    bool psvr2=false;
+    bool lost=false; // the runtime already dropped the session: its handles are released, never reported
+    uint32_t physicalSeen=0,physicalNew=0;
+    bool modifierSeen=false,modifierNew=false;
     uint32_t unsupportedProfiles=0; // Bit p corresponds to kProfiles[p].
 private:
     uint64_t sequence=0;
     static void ok(XrResult r,const char*where) {
-        if(XR_FAILED(r))throw std::runtime_error(std::string("XR_ACTION_")+where+":"+std::to_string(r));
+        if(XR_FAILED(r))throw XrError(r,std::string("XR_ACTION_")+where+":"+std::to_string(r));
     }
+    void retire(XrResult r,const char*where){if(!lost)ok(r,where);}
     XrPath path(const char*p){XrPath out{};ok(stringPath(instance,p,&out),p);return out;}
     XrAction make(const char*name,XrActionType type) {
         XrActionCreateInfo c{XR_TYPE_ACTION_CREATE_INFO};
@@ -69,31 +84,42 @@ public:
         GX_LOAD(locateSpace,LocateSpace);GX_LOAD(destroySpace,DestroySpace);
         GX_LOAD(applyHaptic,ApplyHapticFeedback);GX_LOAD(stopHaptic,StopHapticFeedback);
 #undef GX_LOAD
+        if(XR_FAILED(get(instance,"xrGetCurrentInteractionProfile",reinterpret_cast<PFN_xrVoidFunction*>(&currentProfile))))currentProfile=nullptr;
+        if(XR_FAILED(get(instance,"xrPathToString",reinterpret_cast<PFN_xrVoidFunction*>(&pathString))))pathString=nullptr;
+        if(XR_FAILED(get(instance,"xrEnumerateBoundSourcesForAction",reinterpret_cast<PFN_xrVoidFunction*>(&boundSources))))boundSources=nullptr;
+        if(XR_FAILED(get(instance,"xrGetInputSourceLocalizedName",reinterpret_cast<PFN_xrVoidFunction*>(&sourceName))))sourceName=nullptr;
         hands[0]=path("/user/hand/left");hands[1]=path("/user/hand/right");
         XrActionSetCreateInfo c{XR_TYPE_ACTION_SET_CREATE_INFO};
         strcpy_s(c.actionSetName,"gtavxr_controls");strcpy_s(c.localizedActionSetName,"GTAVXR Controls");
-        ok(createSet(instance,&c,&set),"CreateSet");
+        XrActionSet nextSet{};ok(createSet(instance,&c,&nextSet),"CreateSet");set=nextSet;
         stick=make("stick",XR_ACTION_TYPE_VECTOR2F_INPUT);
         trigger=make("trigger",XR_ACTION_TYPE_FLOAT_INPUT);grip=make("grip",XR_ACTION_TYPE_FLOAT_INPUT);
         primary=make("primary",XR_ACTION_TYPE_BOOLEAN_INPUT);secondary=make("secondary",XR_ACTION_TYPE_BOOLEAN_INPUT);
         click=make("stick_click",XR_ACTION_TYPE_BOOLEAN_INPUT);menu=make("menu",XR_ACTION_TYPE_BOOLEAN_INPUT);
+        secondaryTouch=make("secondary_touch",XR_ACTION_TYPE_BOOLEAN_INPUT);
+        dpadShift=make("dpad_shift",XR_ACTION_TYPE_BOOLEAN_INPUT);
         gripPose=make("hand_pose",XR_ACTION_TYPE_POSE_INPUT);
         aimPose=make("aim_pose",XR_ACTION_TYPE_POSE_INPUT);
         rumble=make("native_rumble",XR_ACTION_TYPE_VIBRATION_OUTPUT);
         // Suggest each controller profile independently. The runtime may leave actions unbound
         // or assign its own bindings. Lack of a suggested profile does not prevent headset rendering.
         unsupportedProfiles=0;
-        const XrAction slots[gx_profiles::SLOT_COUNT]={stick,trigger,grip,click,primary,secondary,menu,gripPose,aimPose,rumble};
+        const XrAction slots[gx_profiles::SLOT_COUNT]={stick,trigger,grip,click,primary,secondary,menu,gripPose,aimPose,rumble,secondaryTouch,dpadShift};
         for(unsigned p=0;p<gx_profiles::kProfileCount;++p){
             const gx_profiles::Profile&profile=gx_profiles::kProfiles[p];std::vector<XrActionSuggestedBinding> bindings;
             for(unsigned h=0;h<2;++h){
                 const std::string prefix=h?"/user/hand/right/":"/user/hand/left/";
-                for(unsigned k=0;k<gx_profiles::SLOT_COUNT;++k)if(*profile.hand[h][k])bindings.push_back({slots[k],path((prefix+profile.hand[h][k]).c_str())});
+                for(unsigned k=0;k<gx_profiles::SLOT_COUNT;++k)if(*profile.hand[h][k] && (psvr2 || k<gx_profiles::TOUCH_SECONDARY || (!h&&k==gx_profiles::DPAD_SHIFT)))bindings.push_back({slots[k],path((prefix+profile.hand[h][k]).c_str())});
             }
             XrInteractionProfileSuggestedBinding b{XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
             b.interactionProfile=path(profile.path);
             b.countSuggestedBindings=uint32_t(bindings.size());b.suggestedBindings=bindings.data();
-            const XrResult r=suggest(instance,&b);
+            XrResult r=suggest(instance,&b);
+            if(XR_FAILED(r)){
+                std::vector<XrActionSuggestedBinding> base;
+                for(const auto& x:bindings) if(x.action!=secondaryTouch&&x.action!=dpadShift)base.push_back(x);
+                if(base.size()!=bindings.size()){b.countSuggestedBindings=uint32_t(base.size());b.suggestedBindings=base.data();r=suggest(instance,&b);}
+            }
             if(r==XR_ERROR_PATH_UNSUPPORTED)unsupportedProfiles|=1u<<p;
             else ok(r,profile.path);
         }
@@ -102,8 +128,8 @@ public:
         for(unsigned h=0;h<2;++h){
             XrActionSpaceCreateInfo poseSpace{XR_TYPE_ACTION_SPACE_CREATE_INFO};poseSpace.action=gripPose;
             poseSpace.subactionPath=hands[h];poseSpace.poseInActionSpace.orientation.w=1;
-            ok(createSpace(session,&poseSpace,&gripSpaces[h]),"CreateGripSpace");
-            poseSpace.action=aimPose;ok(createSpace(session,&poseSpace,&aimSpaces[h]),"CreateAimSpace");
+            XrSpace g{};ok(createSpace(session,&poseSpace,&g),"CreateGripSpace");gripSpaces[h]=g;
+            poseSpace.action=aimPose;XrSpace a115{};ok(createSpace(session,&poseSpace,&a115),"CreateAimSpace");aimSpaces[h]=a115;
         }
     }
     GxInput read(bool running,bool focused) {
@@ -115,7 +141,7 @@ public:
         s.countActiveActionSets=1;s.activeActionSets=&active;
         const auto r=sync(session,&s);if(r==XR_SESSION_NOT_FOCUSED){stop_rumble();return out;}ok(r,"Sync");
         synced=true;
-        unsigned clickHands=0;
+        unsigned clickHands=0;bool leftTouch=false;
         for(unsigned h=0;h<2;++h){
             XrActionStateGetInfo g{XR_TYPE_ACTION_STATE_GET_INFO};g.subactionPath=hands[h];
             auto mark=[&](XrBool32 a){if(a)out.active_hands|=1u<<h;};
@@ -126,9 +152,19 @@ public:
             out.trigger[h]=f(trigger);out.grip[h]=f(grip);
             b(primary,h?GX_A:GX_X);b(secondary,h?GX_B:GX_Y);
             if(b(click,h?GX_RCLICK:GX_LCLICK))clickHands|=1u<<h;
-            if(!h)b(menu,GX_MENU);
+            if(!h||psvr2)b(menu,GX_MENU);
+            if(!h&&!psvr2){
+                g.action=dpadShift;XrActionStateBoolean touch{XR_TYPE_ACTION_STATE_BOOLEAN};
+                if(XR_SUCCEEDED(boolean(session,&g,&touch))&&touch.isActive&&touch.currentState)out.reserved|=GX_INPUT_THUMBREST110;
+            }
+            if(!h&&psvr2)for(XrAction touch:{secondaryTouch,dpadShift}){
+                g.action=touch;XrActionStateBoolean t{XR_TYPE_ACTION_STATE_BOOLEAN};
+                ok(boolean(session,&g,&t),"BooleanTouch");leftTouch|=t.isActive&&t.currentState;
+            }
         }
-        if(clickHands==3)out.reserved|=GX_INPUT_BOTH_CLICKS;
+        physicalNew=out.buttons&~physicalSeen;physicalSeen|=out.buttons;
+        modifierNew=leftTouch&&!modifierSeen;modifierSeen|=leftTouch;
+        remap.apply(out,psvr2,leftTouch,clickHands);
         activeMask=out.active_hands;return out;
     }
     bool native_rumble(float heavy,float light){
@@ -145,9 +181,12 @@ public:
                 const auto r=applyHaptic(session,&info,reinterpret_cast<const XrHapticBaseHeader*>(&vibration));
                 if(XR_FAILED(r)||r==XR_SESSION_NOT_FOCUSED){hapticPublication.failed(h);accepted=false;}
                 else{hapticPublication.applied(h,value,issuedAt);rumbling[h]=true;}
-            }else if(rumbling[h]){
+            }else if(rumbling[h]||(!hapticPublication.hand[h].known&&synced&&(activeMask&(1u<<h))&&
+                       GetTickCount64()>=retryStop115[h])){
+                // Recover a silent channel only by a confirmed stop after focus returns.
+                retryStop115[h]=GetTickCount64()+250;
                 const auto r=stopHaptic(session,&info);
-                if(XR_FAILED(r)||r==XR_SESSION_NOT_FOCUSED)hapticPublication.failed(h);else hapticPublication.stopped(h);
+                if(r!=XR_SUCCESS)hapticPublication.failed(h);else hapticPublication.stopped(h);
                 if(XR_FAILED(r)&&r!=XR_ERROR_SESSION_NOT_RUNNING)accepted=false;
                 rumbling[h]=false;
             }
@@ -173,7 +212,41 @@ public:
         }
         return accepted;
     }
-    void stop_rumble(){synced=false;activeMask=0;native_rumble(0,0);}
+    // "left=<profile> right=<profile>" after XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED.
+    std::string current_profiles(){
+        std::string out;
+        for(unsigned h=0;h<2;++h){
+            out+=h?" right=":"left=";
+            XrInteractionProfileState st{XR_TYPE_INTERACTION_PROFILE_STATE};char text[XR_MAX_PATH_LENGTH]={};uint32_t n=0;
+            if(session&&currentProfile&&pathString&&XR_SUCCEEDED(currentProfile(session,hands[h],&st))&&st.interactionProfile!=XR_NULL_PATH&&
+               XR_SUCCEEDED(pathString(instance,st.interactionProfile,XR_MAX_PATH_LENGTH,&n,text)))out+=text;
+            else out+="none";
+        }
+        return out;
+    }
+    // "menu=[Left Hand Create] dpad_shift=[]...": what the runtime bound each button action to, after a profile change.
+    std::string bound_sources(){
+        if(!session||!boundSources||!sourceName)return "unavailable";
+        const std::pair<const char*,XrAction> named[]={{"menu",menu},{"primary",primary},{"secondary",secondary},{"stick_click",click},
+            {"secondary_touch",secondaryTouch},{"dpad_shift",dpadShift}};
+        std::string out;
+        for(const auto&n:named){
+            out+=std::string(out.empty()?"":" ")+n.first+"=[";
+            XrBoundSourcesForActionEnumerateInfo e{XR_TYPE_BOUND_SOURCES_FOR_ACTION_ENUMERATE_INFO};e.action=n.second;
+            XrPath paths[8]{};uint32_t count=0;
+            if(n.second&&XR_SUCCEEDED(boundSources(session,&e,8,&count,paths)))
+                for(uint32_t k=0;k<count&&k<8;++k){
+                    XrInputSourceLocalizedNameGetInfo g{XR_TYPE_INPUT_SOURCE_LOCALIZED_NAME_GET_INFO};g.sourcePath=paths[k];
+                    g.whichComponents=XR_INPUT_SOURCE_LOCALIZED_NAME_USER_PATH_BIT|XR_INPUT_SOURCE_LOCALIZED_NAME_COMPONENT_BIT;
+                    char text[256]={};uint32_t len=0;
+                    out+=std::string(k?",":"")+(XR_SUCCEEDED(sourceName(session,&g,sizeof(text),&len,text))?text:"?");
+                }
+            out+="]";
+        }
+        return out;
+    }
+
+    void stop_rumble(){remap.r3Held=remap.r3Menu=remap.shiftLatch=false;synced=false;activeMask=0;native_rumble(0,0);}
     uint32_t locate(XrSpace base,XrTime time,GxPose* out,bool aim=false) {
         out[0]=out[1]=GxPose{};
         if(!synced||!base||time<=0)return 0;
@@ -194,8 +267,8 @@ public:
         }
         return mask;
     }
-    void close_spaces(){stop_rumble();for(auto&s:gripSpaces)if(s){ok(destroySpace(s),"DestroyGripSpace");s={};}
-        for(auto&s:aimSpaces)if(s){ok(destroySpace(s),"DestroyAimSpace");s={};}}
-    void close(){close_spaces();if(set){ok(destroySet(set),"DestroySet");set={};}session={};instance={};hapticPublication.reset();}
+    void close_spaces(){stop_rumble();for(auto&s:gripSpaces)if(s){retire(destroySpace(s),"DestroyGripSpace");s={};}
+        for(auto&s:aimSpaces)if(s){retire(destroySpace(s),"DestroyAimSpace");s={};}}
+    void close(){close_spaces();if(set){retire(destroySet(set),"DestroySet");set={};}session={};instance={};hapticPublication.reset();retryStop115[0]=retryStop115[1]=0;remap.reset();physicalSeen=physicalNew=0;modifierSeen=modifierNew=false;}
 };
 }

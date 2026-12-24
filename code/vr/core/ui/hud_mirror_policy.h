@@ -225,9 +225,17 @@ struct QueryLedger
         failed = true;
     }
 };
-inline bool budget(unsigned width, unsigned height, unsigned count)
+inline uint64_t surfaceBytes(unsigned width, unsigned height, unsigned count, unsigned samples)
+{
+    // Disjoint subtrees keep separate colors but reuse one private depth/stencil
+    // sequentially. Each MSAA color also has a single-sample resolve destination.
+    return uint64_t(width) * height * (uint64_t(4) * samples * count +
+           uint64_t(8) * samples + (samples > 1 ? uint64_t(4) * count : 0));
+}
+inline bool budget(unsigned width, unsigned height, unsigned count, unsigned samples = 1)
 {
     return width && height && width <= 3840 && height <= 2160 && count && count <= MaxTargets &&
-           uint64_t(width) * height * 12 * count <= MaxBytes; // color4 + worst D32FS8 depth8
+           (samples == 1 || samples == 2 || samples == 4 || samples == 8) &&
+           surfaceBytes(width,height,count,samples) <= MaxBytes;
 }
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../core/menu/settings_file.h"
 #include "../../../core/ui/appearance.h"
 #include <windows.h>
 #include <stdio.h>
@@ -70,7 +71,7 @@ inline Appearance loadAppearance(const char* path)
         return appearance;
     // Called on settings initialization only, never for row/frame presentation.
     const unsigned language = GetPrivateProfileIntA("MenuAppearance", "language", English, path);
-    if (language <= Spanish)
+    if (language <= Portuguese)
         appearance.language = language;
     char colours[192] = {};
     GetPrivateProfileStringA("MenuAppearance", "colours", "", colours, sizeof(colours), path);
@@ -87,7 +88,7 @@ inline bool saveAppearance(const char* path, const Appearance& appearance)
         return false;
     sprintf_s(language, "%u", appearance.language);
     // Dedicated section only; VR calibrations and gameplay/cheat settings intact.
-    return WritePrivateProfileStringA("MenuAppearance", "colours", colours, path) != 0 &&
-           WritePrivateProfileStringA("MenuAppearance", "language", language, path) != 0;
+    return gx_settings_file::write("MenuAppearance", "colours", colours, path) != 0 &&
+           gx_settings_file::write("MenuAppearance", "language", language, path) != 0;
 }
 }

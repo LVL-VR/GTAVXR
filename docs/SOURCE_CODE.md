@@ -1,4 +1,4 @@
-# GTAVXR 1.0.5 public source components
+# GTAVXR public source components
 
 This selection includes the following source components and the player guides.
 
@@ -9,6 +9,6 @@ This selection includes the following source components and the player guides.
 | VR policies under code/vr | Controls, calibration, HUD, and other VR logic from the public source selection |
 | [Trainer](../code/trainer/README.md) | Trainer source, build instructions, and notices |
 
-The public Suite build runs synthetic fixtures. The playable installer is available in [Releases](https://github.com/LVL-VR/GTAVXR/releases/latest).
+The public Suite build runs synthetic fixtures. The VR selection contains standalone policies and Windows helpers. These components do not build the complete game. The Trainer source and build scripts in this tag match the separate **GTAVXR-Trainer-Source.zip** release asset. The Trainer’s build script checks the resulting DLL against the version shipped in the installer. The playable installer is available in [Releases](https://github.com/LVL-VR/GTAVXR/releases/latest).
 
 [Third-party notices](../THIRD_PARTY_NOTICES.md)

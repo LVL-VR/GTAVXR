@@ -75,6 +75,11 @@ namespace GtavxrSuite {
             root.Children.Add(drop);
             return root;
         }
+        internal static bool PartialHandling(ModManifest m){
+            if(m==null||m.kind!="content-source")return false;
+            return (m.files!=null&&m.files.Any(f=>f!=null&&String.Equals(System.IO.Path.GetFileName(f.path),"handling.meta",StringComparison.OrdinalIgnoreCase)))||
+                (m.name??"").Replace(" ","").IndexOf("DriveV",StringComparison.OrdinalIgnoreCase)>=0;
+        }
         UIElement Tag(ModManifest m){
             var users=s.Profiles.Where(p=>p.mods.Contains(m.id)||(m.kind=="mvga-native"&&s.Version(p.version)!=null&&s.Version(p.version).mvga=="required")).Select(p=>p.name).ToList();
             var works=s.Versions.Where(v=>(v.embedded_release||s.Dev)&&m.WorksWith(v)).Select(v=>v.VersionBadge()).Distinct().ToList();
@@ -85,6 +90,7 @@ namespace GtavxrSuite {
             string size=m.Bytes()>=1024*1024?Math.Round(m.Bytes()/1048576.0)+" MB":Math.Max(1,m.Bytes()/1024)+" KB";
             c.Children.Add(U.Label(L.Category(m.category)+" · "+size,Theme.InkSoft));
             var title=U.Text(m.name,20,Theme.Ink,true,FontWeights.SemiBold);title.Margin=new Thickness(0,2,0,2);c.Children.Add(title);
+            if(PartialHandling(m))c.Children.Add(U.Text(L.S("mods.partialhandling"),13,Theme.Ink,true));
             if(!String.IsNullOrEmpty(m.version))c.Children.Add(U.Text(m.version,12,Theme.InkSoft));
             bool usable=m.loadable&&works.Count>0;
             var pills=new WrapPanel{Margin=new Thickness(0,8,0,6)};
@@ -115,7 +121,7 @@ namespace GtavxrSuite {
                 var d=new Microsoft.Win32.OpenFileDialog{Filter="Mods (*.zip;*.oiv;*.rar;*.7z;*.asi;dlc.rpf)|*.zip;*.oiv;*.rar;*.7z;*.asi;*.rpf|*.*|*.*",Multiselect=true};
                 if(d.ShowDialog()!=true)return;paths.AddRange(d.FileNames);
             }else paths.Add(path);
-            shell.RunTask(L.S("modsv.add"),()=>{var names=paths.Select(x=>s.Imp.ImportArchive(x).name).ToList();return L.S("modsv.added")+": "+String.Join(", ",names);});
+            shell.RunTask(L.S("modsv.add"),()=>{var added=paths.Select(x=>s.Imp.ImportArchive(x)).ToList();return L.S("modsv.added")+": "+String.Join(", ",added.Select(m=>m.name))+(added.Any(PartialHandling)?"\n"+L.S("mods.partialhandling"):"");});
         }
     }
 
@@ -142,7 +148,7 @@ namespace GtavxrSuite {
             var root=new StackPanel{Margin=new Thickness(28,22,28,28)};
             root.Children.Add(new StickerText(L.S("set.title").ToUpperInvariant(),30));
             var rows=new StackPanel();
-            var lang=U.Row(8,U.Btn("Español",L.Lang=="es"?"Primary":"Btn",()=>SetLang("es")),U.Btn("English",L.Lang=="en"?"Primary":"Btn",()=>SetLang("en")));
+            var lang=U.Row(8,U.Btn("Español",L.Lang=="es"?"Primary":"Btn",()=>SetLang("es")),U.Btn("English",L.Lang=="en"?"Primary":"Btn",()=>SetLang("en")),U.Btn("Português",L.Lang=="pt"?"Primary":"Btn",()=>SetLang("pt")));
             rows.Children.Add(Row(L.S("set.lang"),lang,null));
             var game=U.Text(s.Env.GameDir??L.S("fr.game.no"),14,Theme.Text);game.FontFamily=Theme.Mono;game.TextWrapping=TextWrapping.NoWrap;game.TextTrimming=TextTrimming.CharacterEllipsis;game.Margin=new Thickness(0,0,12,0);game.ToolTip=s.Env.GameDir;
             rows.Children.Add(Row(L.S("set.game"),game,U.Btn(L.S("set.change"),"Btn",ChooseGame)));
@@ -153,6 +159,11 @@ namespace GtavxrSuite {
                 rows.Children.Add(Row(L.S("set.data"),storage,U.Row(8,change,
                     U.Btn(L.S("set.data.open"),"Ghost",()=>OpenFolder(s.Env.DataRoot)))));
             }
+            if(!s.Demo){
+                var aside=new SetAside(s.Env);int waiting=aside.Count();
+                if(waiting>0)rows.Children.Add(Row(L.S("aside.set"),U.Text(L.F("aside.set.n",waiting),14,Theme.Text),U.Row(8,
+                    U.Btn(L.S("aside.return"),"Btn",ReturnAside),U.Btn(L.S("set.data.open"),"Ghost",()=>OpenFolder(aside.Root)))));
+            }
             rows.Children.Add(Row(L.S("set.headset"),RuntimeText(),s.Demo?null:U.Btn(L.S("set.change"),"Btn",ChooseRuntime)));
             if(!s.Demo){
                 string selected=s.Settings.steamvr_menu_key??"F9";
@@ -160,6 +171,12 @@ namespace GtavxrSuite {
                 var selector=U.Row(6,choices.Select(value=>U.Btn(value=="off"?L.S("set.steam.menu.off"):value,
                     selected==value?"Primary":"Btn",()=>{if(!s.Busy){s.Settings.steamvr_menu_key=value;s.Save();s.Reload();}})).ToArray());
                 rows.Children.Add(Row(L.S("set.steam.menu"),selector,null));
+                // Only where the headset said that GTA ran on another card, or to undo what was chosen then.
+                if(!String.IsNullOrEmpty(s.Env.GameDir)&&(GraphicsCards.Preferred(s.Env)||GraphicsCards.Mismatch(s.Session.Last()))){
+                    bool high=GraphicsCards.Preferred(s.Env);
+                    rows.Children.Add(Row(L.S("gpu.set"),U.Text(L.S(high?"gpu.set.high":"gpu.set.auto"),15,Theme.Text),
+                        U.Btn(L.S(high?"gpu.no":"gpu.yes"),"Btn",()=>{if(!s.Busy)shell.Guard(()=>{GraphicsCards.Set(s.Env,!high);s.Reload();});})));
+                }
             }
             {
                 rows.Children.Add(Row(L.S("set.dlss"),DlssText(),U.Row(8,U.Btn(L.S("set.choose.folder"),"Btn",ChooseDlss),
@@ -174,6 +191,9 @@ namespace GtavxrSuite {
             rows.Children.Add(Row(L.S("set.installed"),U.Text(installed,15,Theme.Text),instActions));
             if(!s.Demo)rows.Children.Add(Row(L.S("set.remove.all"),U.Text(L.S("set.remove.hint"),15,Theme.Mist),
                 U.Btn(L.S("set.remove.all"),"Danger",shell.RemoveCompletely)));
+            if(!s.Demo)rows.Children.Add(Row(L.S("support.last"),U.Text(L.S("support.hint"),14,Theme.Mist),
+                U.Btn(L.S("support.review"),"Btn",()=>Support116.Review(shell.Window,s.Env))));
+            if(!s.Demo)rows.Children.Add(SessionsRow());
             var dev=new CheckBox{Style=(Style)Application.Current.Resources["Switch"],IsChecked=s.Dev};
             dev.Click+=(o,e)=>{s.Settings.dev_mode=dev.IsChecked==true;s.Save();s.Reload();};
             rows.Children.Add(Row(L.S("set.dev"),U.Text(L.S("set.dev.hint"),15,Theme.Mist),dev));
@@ -269,12 +289,12 @@ namespace GtavxrSuite {
             });
             return tb;
         }
-        void ChooseDlss(){
+        public void ChooseDlss(){
             using(var d=new System.Windows.Forms.FolderBrowserDialog{Description="DLSS (nvngx_dlss.dll)",ShowNewFolderButton=false}){
                 if(d.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
                 var f=Dlss.InspectFolder(d.SelectedPath,"chosen");
                 if(!Dlss.Usable(f)){shell.Info(L.S("set.dlss"),L.S("set.dlss.invalid")+(f!=null&&f.sr!=null&&f.sr.error!=null?"\n"+f.sr.error:""));return;}
-                s.Settings.dlss_dir=d.SelectedPath;s.Save();s.Reload();
+                s.Settings.dlss_dir=d.SelectedPath;s.Save();s.InvalidateDlss();s.Reload();
             }
         }
         void ChooseTray(){
@@ -283,22 +303,55 @@ namespace GtavxrSuite {
             s.Settings.ofxr_tray=d.FileName;s.Save();s.Reload();
         }
         public static void OpenFolder(string dir){try{System.Diagnostics.Process.Start("explorer.exe","\""+dir+"\"");}catch(Exception){}}
+        // The folders are measured away from the window; the button appears only when there is something to clean.
+        UIElement SessionsRow(){
+            var text=U.Text(L.S("hist.none"),14,Theme.Mist);text.TextWrapping=TextWrapping.Wrap;text.Margin=new Thickness(0,0,12,0);
+            var clean=U.Btn(L.S("hist.clean"),"Btn",()=>{});clean.Visibility=Visibility.Collapsed;
+            var history=new SessionHistory(s.Env);
+            System.Threading.Tasks.Task.Run(()=>history.Find()).ContinueWith(task=>{
+                if(task.IsFaulted){var ignored=task.Exception;return;}
+                text.Dispatcher.BeginInvoke(new Action(()=>{
+                    var old=task.Result;int n=old.Folders.Count;string size=Math.Max(1,Math.Round(old.Bytes/1048576.0)).ToString("0");
+                    string body=n==0?old.Kept==0?L.S("hist.none"):"":L.F("hist.n",n,size);
+                    if(old.Kept>0)body+=(body.Length==0?"":"\n")+L.F("hist.kept",old.Kept);
+                    text.Text=body;
+                    if(n==0)return;
+                    clean.Visibility=Visibility.Visible;clean.IsEnabled=!s.Busy&&!s.Recovery;
+                    clean.Click+=(o,e)=>shell.Confirm(L.S("hist.clean"),L.F("hist.clean.q",n,size),L.S("hist.clean"),
+                        ()=>shell.RunTask(L.S("hist.clean"),()=>L.F("hist.done",history.Clean())),false);
+                }));
+            });
+            return Row(L.S("hist.set"),text,clean);
+        }
+        void ReturnAside(){
+            shell.Confirm(L.S("aside.set"),L.S("aside.return.q"),L.S("aside.return"),()=>{
+                SetAsideReturn result=null;
+                shell.RunTask(L.S("aside.return"),()=>{result=new SetAside(s.Env).Return();return null;},null,()=>{
+                    s.Reload();
+                    string done=L.F("aside.returned",result.returned.Count);
+                    if(result.occupied.Count==0)shell.Toast(done);
+                    else shell.Info(L.S("aside.set"),done+"\n\n"+L.F("aside.occupied",result.occupied.Count)+"\n\n"+String.Join("\n",result.occupied.Take(12)));
+                });
+            },false);
+        }
         void ChooseGame(){
             using(var d=new System.Windows.Forms.FolderBrowserDialog{Description="GTA V",ShowNewFolderButton=false}){
                 if(d.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
                 if(!File.Exists(System.IO.Path.Combine(d.SelectedPath,"GTA5.exe"))){shell.Info(L.S("set.game"),L.S("fr.game.no"));return;}
-                string target=d.SelectedPath;
+                string chosen=d.SelectedPath;
                 shell.RunTask(L.S("set.game"),()=>{
                     if(s.Session.GameRunning())throw new InvalidOperationException("GAME_RUNNING");
+                    string target=GameFolder.Choose(s.Env,chosen);   // the real folder, shown and stored from here on
                     new GameLayer(s.Env).Relocate(target);
                     s.Settings.game_dir=target;s.Save();s.Env.GameDir=target;
                     return L.S("ok");
                 });
             }
         }
-        void Repair(){shell.RunTask(L.S("set.repair"),()=>{
+        public void Repair(){shell.RunTask(L.S("set.repair"),()=>{
             // Game folder AND the runtime files in the Suite library; success only when every file verifies.
             var r=s.Session.CheckFiles(System.Threading.CancellationToken.None);
+            s.Settings.check_files_required=!r.Complete;s.Save();
             if(r.Complete)return r.repaired.Count==0?L.S("set.repair.ok"):L.F("set.repair.bad",r.repaired.Count);
             throw new IOException(RepairDetails(r));
         });}
@@ -322,6 +375,7 @@ namespace GtavxrSuite {
                 if(!new DriveInfo(System.IO.Path.GetPathRoot(installed.game_dir)).IsReady)
                     throw new IOException("Reconnect the GTA drive: "+installed.game_dir);
                 layer.Uninstall(null);
+                GraphicsCards.Forget(s.Env);
                 return L.S("set.uninstalled");
             }
         }),true);}
@@ -354,7 +408,9 @@ namespace GtavxrSuite {
             var go=U.Btn(L.S("fr.go"),"Primary",()=>Run(game,xr,repo));go.IsEnabled=game!=null&&(xr!=null||EmbeddedRelease.Available);go.HorizontalAlignment=HorizontalAlignment.Left;go.Margin=new Thickness(0,18,0,0);go.Padding=new Thickness(28,10,28,10);go.FontSize=18;
             var choose=U.Btn(L.S("fr.choose"),"Btn",()=>{
                 using(var d=new System.Windows.Forms.FolderBrowserDialog{Description="GTA V",ShowNewFolderButton=false}){
-                    if(d.ShowDialog()==System.Windows.Forms.DialogResult.OK&&File.Exists(System.IO.Path.Combine(d.SelectedPath,"GTA5.exe"))){s.Env.GameDir=d.SelectedPath;shell.Refresh();}
+                    if(d.ShowDialog()==System.Windows.Forms.DialogResult.OK&&File.Exists(System.IO.Path.Combine(d.SelectedPath,"GTA5.exe"))){
+                        string chosen=d.SelectedPath;shell.Guard(()=>{s.Env.GameDir=GameFolder.Choose(s.Env,chosen);shell.Refresh();});
+                    }
                 }});
             left.Children.Add(game==null?U.Row(10,choose,go):(UIElement)go);
             if(s.Env.ManagedLocation&&!s.Demo){
@@ -378,6 +434,7 @@ namespace GtavxrSuite {
         }
         void Run(string game,string xr,string repo){
             shell.RunTask(L.S("fr.working"),()=>{
+                game=GameFolder.Choose(s.Env,game);
                 var st=s.Env.LoadSettings();st.game_dir=game;st.openxr_manifest=xr;st.user_data_dir=s.Env.UserDataDir??Detect.UserData();st.dev_repo=repo;
                 s.Env.GameDir=game;s.Env.OpenXrManifest=xr;s.Env.DevRepo=repo;s.Env.UserDataDir=st.user_data_dir;
                 FirstRun.Bring(s.Env,repo!=null);

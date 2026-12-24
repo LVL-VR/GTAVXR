@@ -26,7 +26,7 @@ inline unsigned id(unsigned hand, gx_hand_context::Owner owner)
 }
 inline bool ownerAllowed(unsigned hand, gx_hand_context::Owner owner)
 {
-    return hand < 2 && ((owner == gx_hand_context::FREE && hand == 1) || owner == gx_hand_context::SUPPORT ||
+    return hand < 2 && (owner == gx_hand_context::MISSION || owner == gx_hand_context::FREE || owner == gx_hand_context::SUPPORT ||
                         (owner == gx_hand_context::PHONE && hand == 1) || owner == gx_hand_context::VEHICLE ||
                         owner == gx_hand_context::PHYSICS);
 }

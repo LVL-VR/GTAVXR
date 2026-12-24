@@ -25,6 +25,10 @@ namespace GtavxrSuite.Content {
     }
 
     public sealed class RpfArchive {
+        // Only synthetic bundle tests are supported. No retail map parser or archive writer.
+        public IList<RpfEntry> Entries { get { throw FixtureContentProvider.Unavailable(); } }
+        public string Name { get { throw FixtureContentProvider.Unavailable(); } }
+        public static uint EncOpen { get { throw FixtureContentProvider.Unavailable(); } }
         public static RpfArchive Open(string path, GtaKeys keys) { throw FixtureContentProvider.Unavailable(); }
         public RpfEntry Find(string path) { throw FixtureContentProvider.Unavailable(); }
         public IEnumerable<RpfEntry> Files() { throw FixtureContentProvider.Unavailable(); }

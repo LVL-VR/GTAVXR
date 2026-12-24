@@ -8,6 +8,7 @@ std::array<UiPixels,64> uiPixels;
 Eye rightUiEye;
 Eye elementUiEye;gx_ui_element::Plan rightPlan;uint64_t rightPlanFrame=0,elementUiFrame=0;
 Eye subtitlePreviewEye;
+unsigned previewKey110=~0u;
 ComPtr<ID3D11Texture2D> subtitlePreviewPixels;
 bool subtitleLayerLogged=false;
 unsigned hudProductReceipts=0;
@@ -15,21 +16,21 @@ uint64_t rightUiFrame=0,panelUiFrame=0,uiCaptures=0;
 unsigned rightUiWidth=0,rightUiHeight=0;
 uint32_t uiMaxLayers=16,uiMaxWidth=4096,uiMaxHeight=4096; // actual runtime properties at initialize
 void close_ui_eye(Eye&e){
-    if(e.acquired){if(!e.waited){XrSwapchainImageWaitInfo w{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};w.timeout=1000000000;
-        demand(perf147.cpu("xrWaitSwapchainImage",[&](){return api.WaitSwapchainImage(e.swap,&w);})==XR_SUCCESS,"UI_CLEANUP_WAIT");e.waited=true;}
-        XrSwapchainImageReleaseInfo r{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};check(perf147.cpu("xrReleaseSwapchainImage",[&](){return api.ReleaseSwapchainImage(e.swap,&r);}),"UiCleanupRelease");e.acquired=e.waited=false;}
-    if(e.swap){e.images.clear();check(api.DestroySwapchain(e.swap),"UiDestroy");e.swap={};}
+    try{if(!lost116&&e.acquired){if(!e.waited){XrSwapchainImageWaitInfo w{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};w.timeout=1000000000;
+        {const XrResult rc115=perf147.cpu("xrWaitSwapchainImage",[&](){return frameResult116(api.WaitSwapchainImage(e.swap,&w));});e.waited=rc115==XR_SUCCESS||rc115==XR_SESSION_LOSS_PENDING;demand(e.waited,"UI_CLEANUP_WAIT");}}
+        XrSwapchainImageReleaseInfo r{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};check(perf147.cpu("xrReleaseSwapchainImage",[&](){return frameResult116(api.ReleaseSwapchainImage(e.swap,&r));}),"UiCleanupRelease");e.acquired=e.waited=false;}}catch(...){if(!lost116)throw;}
+    if(e.swap){e.images.clear();retire(api.DestroySwapchain(e.swap),"UiDestroy");e.swap={};e.acquired=e.waited=false;}
 }
 XrResult try_create_ui_eye(Eye&e,unsigned w,unsigned h){
     XrSwapchainCreateInfo c{XR_TYPE_SWAPCHAIN_CREATE_INFO};
     c.usageFlags=XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT|XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT;
     c.format=selected_format;c.sampleCount=c.faceCount=c.arraySize=c.mipCount=1;c.width=w;c.height=h;
-    const XrResult created=perf147.cpu("xrCreateSwapchain",[&](){return api.CreateSwapchain(session,&c,&e.swap);});
+    const XrResult created=perf147.cpu("xrCreateSwapchain",[&](){return createSwap115(e,c);});
     if(XR_FAILED(created))return created;
     uint32_t n=0;
-    check(perf147.cpu("xrEnumerateSwapchainImages",[&](){return api.EnumerateSwapchainImages(e.swap,0,&n,nullptr);}),"UiImageCount");demand(n&&n<=16,"UI_IMAGES");
+    check(perf147.cpu("xrEnumerateSwapchainImages",[&](){return frameResult116(api.EnumerateSwapchainImages(e.swap,0,&n,nullptr));}),"UiImageCount");demand(n&&n<=16,"UI_IMAGES");
     e.images.assign(n,{XR_TYPE_SWAPCHAIN_IMAGE_D3D11_KHR});
-    check(api.EnumerateSwapchainImages(e.swap,n,&n,reinterpret_cast<XrSwapchainImageBaseHeader*>(e.images.data())),"UiImages");
+    check(frameResult116(api.EnumerateSwapchainImages(e.swap,n,&n,reinterpret_cast<XrSwapchainImageBaseHeader*>(e.images.data()))),"UiImages");
     log("UI_SWAPCHAIN width="+std::to_string(w)+" height="+std::to_string(h)+" images="+std::to_string(n)+
         " color_bytes="+std::to_string(uint64_t(w)*h*4*n)); // excludes runtime allocation overhead
     return created;
@@ -37,9 +38,9 @@ XrResult try_create_ui_eye(Eye&e,unsigned w,unsigned h){
 void create_ui_eye(Eye&e,unsigned w,unsigned h){check(try_create_ui_eye(e,w,h),"UiCreate");}
 ID3D11Texture2D* acquire_ui_eye(Eye&e,unsigned w,unsigned h,uint32_t* index=nullptr){
     uint32_t n=0;XrSwapchainImageAcquireInfo a{XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
-    check(perf147.cpu("xrAcquireSwapchainImage",[&](){return api.AcquireSwapchainImage(e.swap,&a,&n);}),"UiAcquire");e.acquired=true;
+    check(perf147.cpu("xrAcquireSwapchainImage",[&](){return frameResult116(api.AcquireSwapchainImage(e.swap,&a,&n));}),"UiAcquire");e.acquired=true;
     XrSwapchainImageWaitInfo wait{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};wait.timeout=1000000000;
-    demand(perf147.cpu("xrWaitSwapchainImage",[&](){return api.WaitSwapchainImage(e.swap,&wait);})==XR_SUCCESS,"UI_WAIT");e.waited=true;
+    {const XrResult rc115=perf147.cpu("xrWaitSwapchainImage",[&](){return frameResult116(api.WaitSwapchainImage(e.swap,&wait));});e.waited=rc115==XR_SUCCESS||rc115==XR_SESSION_LOSS_PENDING;demand(rc115==XR_SUCCESS,"UI_WAIT");}
     demand(n<e.images.size()&&e.images[n].texture,"UI_INDEX");auto*t=e.images[n].texture;
     D3D11_TEXTURE2D_DESC d{};t->GetDesc(&d);ComPtr<ID3D11Device> owner;t->GetDevice(&owner);
     demand(owner.Get()==device.Get()&&d.Width==w&&d.Height==h&&d.ArraySize==1&&d.MipLevels==1&&d.SampleDesc.Count==1&&
@@ -49,7 +50,7 @@ ID3D11Texture2D* acquire_ui_eye(Eye&e,unsigned w,unsigned h,uint32_t* index=null
 }
 void release_ui_eye(Eye&e){
     context->Flush();health("ui_copy");XrSwapchainImageReleaseInfo r{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};
-    check(perf147.cpu("xrReleaseSwapchainImage",[&](){return api.ReleaseSwapchainImage(e.swap,&r);}),"UiRelease");e.acquired=e.waited=false;
+    check(perf147.cpu("xrReleaseSwapchainImage",[&](){return frameResult116(api.ReleaseSwapchainImage(e.swap,&r));}),"UiRelease");e.acquired=e.waited=false;
 }
 #include "ui_panel_storage.inl"
 bool capture_native_ui(const GxUiCapture&r,ID3D11Texture2D*source){
@@ -167,20 +168,47 @@ void place_subtitle(XrCompositionLayerQuad& q){
     const float individual=profile.individual?profile.percent*.01f:1.f;
     q.size.width*=individual;q.size.height*=individual;
     const auto& placement=panelPlacements.panel[gx_panel::EL_SUBTITLES];
+    if(!panelPlacements.previewSubtitle&&theatre.active&&subHeight110&&theatreAnchor.valid()&&space){
+        const GxPose& a=theatreAnchor.pose();
+        const float height=float(gx_theatre::screen_height(theatre.aspect));
+        const float ratio=q.size.height/q.size.width;
+        const float requested=q.size.width*(subSize110?subSize110*.01f/individual:placement.scale)*float(gx_theatre::ScreenDistance/1.45);
+        const float width=(std::min)(requested,(std::min)(float(.96*gx_theatre::ScreenWidth),height*.85f/ratio));
+        q.size={width,width*ratio};q.space=space;
+        q.pose.orientation={float(a.qx),float(a.qy),float(a.qz),float(a.qw)};
+        q.pose.position={float(a.x),float(a.y)-height*.5f+(std::max)(height*subHeight110*.01f,q.size.height*.5f+.01f),float(a.z)};
+        return;
+    }
     if(placement.anchor==gx_panel::DEFAULT||!place_panel(q,gx_panel::EL_SUBTITLES)){
         q.size.width*=placement.scale;q.size.height*=placement.scale;
     }
 }
 bool subtitle_preview(XrCompositionLayerQuad& q){
-    constexpr unsigned w=256,h=40;
+    constexpr unsigned w=512,h=88;
     if(!panelPlacements.previewSubtitle||w>uiMaxWidth||h>uiMaxHeight)return false;
-    if(!subtitlePreviewPixels){
+    const unsigned previewStyle=subLanguage110*101+subAlpha110;
+    if(!subtitlePreviewPixels||previewKey110!=previewStyle){
         std::array<uint32_t,w*h> pixels{};
-        for(unsigned y=2;y<h-2;++y)for(unsigned x=2;x<w-2;++x){
-            const bool border=x<4||x>=w-4||y<4||y>=h-4;
-            const bool line=(y>=12&&y<16&&x>30&&x<w-30)||(y>=24&&y<28&&x>61&&x<w-61);
-            pixels[y*w+x]=line?0xffeeeeeeu:border?0xff6acf82u:0xb6202020u;
+        BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+        info.bmiHeader.biWidth=w;info.bmiHeader.biHeight=-int(h);info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;
+        HDC dc=CreateCompatibleDC(nullptr);if(!dc)return false;
+        void* bits=nullptr;HBITMAP bmp=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);
+        if(!bmp||!bits){if(bmp)DeleteObject(bmp);DeleteDC(dc);return false;}
+        auto old=SelectObject(dc,bmp);
+        HFONT font=CreateFontW(-30,0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Segoe UI");
+        auto prevFont=font?SelectObject(dc,font):nullptr;
+        memset(bits,0,w*h*4);SetTextColor(dc,RGB(255,255,255));SetBkMode(dc,TRANSPARENT);
+        RECT rect{0,7,LONG(w),LONG(h)};
+        const wchar_t* sample=subLanguage110==1?L"¿Listo para conducir?\nVamos a la ciudad.":subLanguage110==2?L"Pronto para dirigir?\nVamos para a cidade.":L"Ready for a drive?\nLet's head into town.";
+        DrawTextW(dc,sample,-1,&rect,DT_CENTER|DT_NOPREFIX);GdiFlush();
+        for(unsigned i=0;i<w*h;++i){
+            unsigned coverage=static_cast<unsigned*>(bits)[i]&255u;
+            unsigned alpha=coverage+(255-coverage)*subAlpha110/100;
+            pixels[i]=(alpha<<24)|(alpha?(coverage*255/alpha)*0x10101u:0u);
         }
+        if(font){SelectObject(dc,prevFont);DeleteObject(font);}
+        SelectObject(dc,old);DeleteObject(bmp);DeleteDC(dc);
+        subtitlePreviewPixels.Reset();previewKey110=previewStyle;
         D3D11_TEXTURE2D_DESC d{};
         d.Width=w;d.Height=h;d.ArraySize=d.MipLevels=d.SampleDesc.Count=1;
         d.Format=DXGI_FORMAT_B8G8R8A8_UNORM;d.Usage=D3D11_USAGE_IMMUTABLE;
@@ -191,6 +219,9 @@ bool subtitle_preview(XrCompositionLayerQuad& q){
     if(!subtitlePreviewEye.swap)create_ui_eye(subtitlePreviewEye,w,h);
     auto* texture=acquire_ui_eye(subtitlePreviewEye,w,h);
     swap_copy(texture,subtitlePreviewPixels.Get());
+#ifdef GX_SESSION_CAPTURE110
+    if(snapFrame110)copySnap110(2,texture);
+#endif
     release_ui_eye(subtitlePreviewEye);
     q.subImage.swapchain=subtitlePreviewEye.swap;
     q.subImage.imageRect.extent={int(w),int(h)};
@@ -200,7 +231,9 @@ bool subtitle_preview(XrCompositionLayerQuad& q){
 }
 bool native_ui_layer(XrCompositionLayerQuad&q,bool modal,unsigned which=0,unsigned availableRightLayers=1,
                      bool subtitlesOnly=false){
-    if(overlayState.visible||panel||!head_space)return false;
+    // The menu leaves the world running: dialogue stays readable below it.
+    const bool belowMenu=overlayState.visible&&overlayState.version==3&&subtitlesOnly;
+    if((overlayState.visible&&!belowMenu)||panel||!head_space)return false;
     std::vector<UiPixels*> current;
     for(auto&p:uiPixels)if(p.texture&&p.captured==frame&&gx_ui_visibility::product(uiVisibility,p.item)&&!gx_native_ui::handRoute(p.item.route)&&
                          !gx_native_ui::wantedItem(p.item)&&!gx_menyoo_route::belongs(p.item)&&
@@ -233,7 +266,7 @@ bool native_ui_layer(XrCompositionLayerQuad&q,bool modal,unsigned which=0,unsign
         if(which==0&&large.size()>modalLimit&&(frame<=5||frame%120==0))log("UI_GAP reason=modal_capacity count="+std::to_string(large.size()));
         UiPixels*p=large[which];const auto&r=p->item;auto&modalEye=subtitlesOnly?subtitleUiPanel:uiPanels[which];
         if(r.width>uiMaxWidth||r.height>uiMaxHeight){if(frame<=5||frame%120==0)log("UI_GAP reason=runtime_panel_size id="+std::to_string(r.id));return false;}
-        if(!publish_ui_panel(q.subImage,modalEye,*p,subtitlesOnly?1024:512,subtitlesOnly?128:1024,"modal_copy"))return false;
+        if(!publish_ui_panel(q.subImage,modalEye,*p,subtitlesOnly?1024:512,subtitlesOnly?128:1024,"modal_copy",subtitlesOnly?subAlpha110*.01f:0.f))return false;
         panelUiFrame=frame;
         q.space=head_space;
         q.pose.orientation.w=1;
@@ -266,7 +299,14 @@ bool native_ui_layer(XrCompositionLayerQuad&q,bool modal,unsigned which=0,unsign
                 log("SUBTITLE_LAYER frame="+std::to_string(frame)+" generation="+std::to_string(generation)+
                     " size="+std::to_string(r.width)+"x"+std::to_string(r.height));
             }
+            if(subAlpha110)q.layerFlags&=~XR_COMPOSITION_LAYER_UNPREMULTIPLIED_ALPHA_BIT;
             place_subtitle(q);
+            if(belowMenu&&q.space==head_space&&panelPlacements.panel[gx_panel::EL_SUBTITLES].anchor==gx_panel::DEFAULT){
+                // Under the lower edge of the panel, wherever the player had not chosen another place.
+                const float edge=float(.245*gx_menu_look::scale()/1.4)*((overlayState.selected&4)?1.15f:1.f);
+                const float low=q.pose.position.z*edge-q.size.height*.5f-.03f;
+                if(q.pose.position.y>low)q.pose.position.y=low;
+            }
         }return true;
     }
     if(cards.empty())return false;
@@ -333,7 +373,7 @@ bool native_ui_element_layer(XrCompositionLayerQuad&q,unsigned kind){
 void close_native_ui(){
     close_ui_panel(subtitleUiPanel);
     close_ui_eye(subtitlePreviewEye);subtitlePreviewPixels.Reset();
-    close_native_menu_layer();
+    close_native_menu_layer();close_menu_hands();
     close_ui_panel(wantedUiPanel);
     close_ui_eye(rightUiEye);close_ui_eye(elementUiEye);for(auto& p:uiPanels)close_ui_panel(p);for(auto&p:uiPixels)p=UiPixels();
     rightUiFrame=panelUiFrame=0;rightUiWidth=rightUiHeight=0;
@@ -341,3 +381,4 @@ void close_native_ui(){
 }
 
 #include "gpu_menu_layer.inl"
+#include "menu_hands_layer.inl"

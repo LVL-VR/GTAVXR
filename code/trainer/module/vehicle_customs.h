@@ -344,8 +344,8 @@ public:
  }
  void doorAct(int door,int action){switch(action){case 0:sn::SET_VEHICLE_DOOR_OPEN(target_,door,false,false);break;case 1:sn::SET_VEHICLE_DOOR_SHUT(target_,door,false);break;
    case 2:sn::SET_DOOR_ALLOWED_TO_BE_BROKEN_OFF(target_,door,true);sn::SET_VEHICLE_DOOR_BROKEN(target_,door,true);break;case 3:fixDoor(door);break;}}
- // Menyoo GTAvehicle::FixDoor (retail CVehicle::GetDoorByID + door fix pattern) == source SET_VEHICLE_DOOR_CONTROL(DT_DOOR_INTACT),
- // which calls CCarDoor::Fix -> RestoreAbove for a detached door (commands_vehicle.cpp CommandSetVehicleDoorControl).
+ // Menyoo GTAvehicle::FixDoor adaptation. Ask the host to restore the door
+ // to its intact state even if it has detached.
  void fixDoor(int door){if(door>=0&&door<6)sn::SET_VEHICLE_DOOR_CONTROL(target_,door,0,0.f);}
  bool windowsPage(Transport&m){
   if(!valid())return true;const int v=target_;m.setTitle("Windows");

@@ -35,13 +35,18 @@ struct OpenXrApi {
     PFN_xrResultToString ResultToString = nullptr;
 
     XrResult CreateCompatibleInstance(XrInstanceCreateInfo& info, XrInstance& instance) {
-        XrResult result = CreateInstance(&info, &instance);
+        XrInstance candidate{};
+        XrResult result = CreateInstance(&info, &candidate);
         // The bridge uses OpenXR 1.0 entry points and the D3D11 extension.
         if (result == XR_ERROR_API_VERSION_UNSUPPORTED &&
             info.applicationInfo.apiVersion > XR_API_VERSION_1_0) {
             info.applicationInfo.apiVersion = XR_API_VERSION_1_0;
-            instance = XR_NULL_HANDLE;
-            result = CreateInstance(&info, &instance);
+            candidate = XR_NULL_HANDLE;
+            result = CreateInstance(&info, &candidate);
+        }
+        if(XR_SUCCEEDED(result)){
+            if(!candidate)return XR_ERROR_RUNTIME_FAILURE;
+            instance=candidate;
         }
         return result;
     }
@@ -50,7 +55,7 @@ struct OpenXrApi {
     bool LoadGlobal(const char* name, T& target) {
         PFN_xrVoidFunction raw = nullptr;
         const XrResult result = GetInstanceProcAddr(XR_NULL_HANDLE, name, &raw);
-        target = reinterpret_cast<T>(raw);
+        target = XR_SUCCEEDED(result) ? reinterpret_cast<T>(raw) : nullptr;
         return XR_SUCCEEDED(result) && target != nullptr;
     }
 
@@ -58,7 +63,7 @@ struct OpenXrApi {
     bool LoadInstance(XrInstance instance, const char* name, T& target) {
         PFN_xrVoidFunction raw = nullptr;
         const XrResult result = GetInstanceProcAddr(instance, name, &raw);
-        target = reinterpret_cast<T>(raw);
+        target = XR_SUCCEEDED(result) ? reinterpret_cast<T>(raw) : nullptr;
         return XR_SUCCEEDED(result) && target != nullptr;
     }
 

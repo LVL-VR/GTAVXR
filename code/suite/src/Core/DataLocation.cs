@@ -28,13 +28,16 @@ namespace GtavxrSuite {
             return new[]{Resolve(),fallback}.Concat(config.previous??new List<string>()).Distinct(StringComparer.OrdinalIgnoreCase);
         }
 
-        internal void SelectExisting(string directory) {
+        internal void SelectExisting(string directory,IEnumerable<string> games=null) {
             string target=SafeFs.Root(directory);
             string problem=PlatformCompatibility.SessionPathProblem(target);
             if(problem!=null)throw new InvalidDataException(problem);
             var settings=Json.Read<SuiteSettings>(SafeFs.Under(target,"settings.json"));
             if(settings==null||settings.schema!="gtavxr-suite2-settings-v1")
                 throw new InvalidDataException("Select an existing GTAVXR Suite data folder.");
+            // Said here, when the folder is chosen, and not after a long installation (BUNDLE_STAGING_PATH).
+            if((games??new string[0]).Concat(new[]{settings.game_dir}).Any(game=>GameFolder.Overlaps(game,target)))
+                throw new InvalidDataException(GameFolder.DataInside);
             LocationRecord previous=null;
             if(File.Exists(pointer)){
                 try{previous=ReadPointer();}
@@ -51,6 +54,31 @@ namespace GtavxrSuite {
         }
 
         internal string Pointer { get { return pointer; } }
+
+        // Explicit recovery into a NEW library. Preserve the old pointer/history
+        // and every old directory; this is not a reset of a disconnected library.
+        internal void CreateNew(string directory,IEnumerable<string> games,string saves) {
+            string target=SafeFs.Root(directory);
+            string problem=PlatformCompatibility.SessionPathProblem(target);
+            if(problem!=null)throw new InvalidDataException(problem);
+            if(new[]{fallback,saves}.Concat(games??new string[0]).Where(p=>!String.IsNullOrEmpty(p)).Any(p=>Overlaps(SafeFs.Root(p),target)))
+                throw new InvalidDataException("DATA_LOCATION_OVERLAP");
+            LocationRecord old=null;
+            if(File.Exists(pointer)){
+                try{old=ReadPointer();}catch(InvalidDataException){}
+                if(old!=null&&new[]{old.path}.Concat(old.previous??new List<string>()).Any(p=>Overlaps(SafeFs.Root(p),target)))
+                    throw new InvalidDataException("DATA_LOCATION_OVERLAP");
+            }
+            if(Directory.Exists(target)||File.Exists(target))throw new IOException("DATA_LOCATION_EXISTS");
+            string parent=Path.GetDirectoryName(target);
+            if(!Directory.Exists(parent))throw new DirectoryNotFoundException(parent);
+            using(var scope=GameScope.Acquire(parent)){
+                if(Directory.Exists(target)||File.Exists(target))throw new IOException("DATA_LOCATION_EXISTS");
+                Directory.CreateDirectory(target);
+                Json.Atomic(SafeFs.Under(target,"settings.json"),new SuiteSettings{schema="gtavxr-suite2-settings-v1",language="en",openxr_runtime=XrRuntimes.Auto});
+                SelectExisting(target);
+            }
+        }
 
         LocationRecord ReadPointer() {
             LocationRecord config;

@@ -123,7 +123,9 @@ struct Atlas
         {
             const GxUiItem& crop = p.source[i];
             D3D11_BOX box = {crop.x, crop.y, 0, crop.x + crop.width, crop.y + crop.height, 1};
-            ctx->CopySubresourceRegion(color, 0, p.items[i].x, p.items[i].y, 0, surfaces[p.slot[i]].color, 0,
+            ID3D11Texture2D* resolved = surfaces[p.slot[i]].resolve(ctx);
+            if (!resolved) return false;
+            ctx->CopySubresourceRegion(color, 0, p.items[i].x, p.items[i].y, 0, resolved, 0,
                                        &box);
         }
         if (FAILED(device->GetDeviceRemovedReason()) || !unbound(ctx))

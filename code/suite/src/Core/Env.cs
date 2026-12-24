@@ -9,7 +9,7 @@ namespace GtavxrSuite {
     // Everything the Suite remembers between runs. Small, human-readable, written atomically.
     public class SuiteSettings {
         public string schema {get;set;}
-        public string language {get;set;}          // "es" | "en"
+        public string language {get;set;}          // "es" | "en" | "pt"
         public string game_dir {get;set;}
         public string user_data_dir {get;set;}     // Documents\Rockstar Games\GTA V
         public string openxr_manifest {get;set;}   // before 2.4.0: the manifest found at first run (now only "auto" or openxr_runtime)
@@ -21,6 +21,8 @@ namespace GtavxrSuite {
         public string selected_profile {get;set;}
         public string steamvr_menu_key {get;set;}
         public bool first_run_done {get;set;}
+        public bool check_files_required {get;set;}
+        public string gpu_preference {get;set;}    // PC with two graphics cards: "high" | "no" = the player's answer, null = not asked
     }
 
     // The machine the Suite runs on: where its data lives and where the game, saves and headset runtime are.
@@ -39,7 +41,7 @@ namespace GtavxrSuite {
         internal bool ManagedLocation {get;set;}
         public string[] GameProcessNames {get;set;}
         public IDictionary<string,string> RetailOverride {get;set;}  // fixture-only retail hashes
-        // Rockstar launcher handshake folder (game/core/app.cpp WriteExitFile: in-<pid> / out-<pid>) and how long a game that
+        // Rockstar launcher handshake folder (in-<pid> / out-<pid>) and how long a game that
         // already wrote out-<pid> (saves finished, ExitProcess next) may stay alive before the Suite ends it.
         public string ExitMarkerDir {get;set;}
         public int ExitGraceMs {get;set;}
@@ -49,6 +51,9 @@ namespace GtavxrSuite {
         public Func<List<string>> DlssSearchRoots {get;set;}    // where a player keeps DLSS files
         public string OfxrRoot {get;set;}                       // %LOCALAPPDATA%\ofxr-bridge
         public Func<string> OfxrLayer {get;set;}                // the enabled OFXR implicit layer manifest, null = none
+        public Func<List<GraphicsCard>> GraphicsCards {get;set;}
+        public Func<string,string> GpuPreference {get;set;}     // Windows' graphics preference for a program (executable path)
+        public Action<string,string> SetGpuPreference {get;set;}
 
         public static string DefaultRepo {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"GTAVXR");}}
 
@@ -62,6 +67,7 @@ namespace GtavxrSuite {
             e.ExitMarkerDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Rockstar Games","GTA V");e.ExitGraceMs=15000;
             e.XrActive=XrRuntimes.RegistryActive;e.XrAvailable=XrRuntimes.RegistryAvailable;e.DlssSearchRoots=Dlss.DefaultSearchRoots;
             e.OfxrRoot=Ofxr.Root();e.OfxrLayer=Ofxr.LayerManifest;
+            e.GraphicsCards=GtavxrSuite.GraphicsCards.Installed;e.GpuPreference=GtavxrSuite.GraphicsCards.RegistryGet;e.SetGpuPreference=GtavxrSuite.GraphicsCards.RegistrySet;
             return e;
         }
         // Owned fixture world for headless tests: nothing outside 'fresh' is touched.
@@ -78,6 +84,10 @@ namespace GtavxrSuite {
             // the fixture runtime is the active one; no other runtime, DLSS folder or OFXR layer unless a test adds them
             e.XrActive=()=>e.OpenXrManifest;e.XrAvailable=()=>new List<string>();e.DlssSearchRoots=()=>new List<string>();
             e.OfxrRoot=Path.Combine(fresh,"localappdata","ofxr-bridge");e.OfxrLayer=()=>null;
+            var preferences=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            e.GraphicsCards=()=>new List<GraphicsCard>{new GraphicsCard{name="Fixture card",monitor=true}};
+            e.GpuPreference=exe=>{string text;return preferences.TryGetValue(exe,out text)?text:null;};
+            e.SetGpuPreference=(exe,text)=>{if(text==null)preferences.Remove(exe);else preferences[exe]=text;};
             return e;
         }
 
@@ -87,7 +97,7 @@ namespace GtavxrSuite {
             if(!File.Exists(SettingsFile))return new SuiteSettings{schema="gtavxr-suite2-settings-v1",language="en",openxr_runtime=XrRuntimes.Auto};
             var s=Json.Read<SuiteSettings>(SettingsFile);
             if(s.schema!="gtavxr-suite2-settings-v1")throw new InvalidDataException("Unknown settings file");
-            if(s.language!="en"&&s.language!="es")s.language="en";
+            if(s.language!="en"&&s.language!="es"&&s.language!="pt")s.language="en";
             // 2.4.0: the manifest saved at first run becomes "Automatico" (on that PC the active runtime is the same one)
             if(String.IsNullOrEmpty(s.openxr_runtime))s.openxr_runtime=XrRuntimes.Auto;
             return s;
@@ -127,7 +137,11 @@ namespace GtavxrSuite {
                 try{using(var k=Registry.LocalMachine.OpenSubKey(key)){if(k!=null){var v=k.GetValue("InstallFolder") as string;if(!String.IsNullOrEmpty(v))found.Add(v);}}}catch(Exception){}
             }
             found.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Rockstar Games","Grand Theft Auto V"));
-            return found.Where(p=>File.Exists(Path.Combine(p,"GTA5.exe"))).Select(p=>Path.GetFullPath(p).TrimEnd('\\')).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            // A library reached through a link is offered as its real folder; one whose link leads nowhere is not offered.
+            var real=new List<string>();
+            foreach(string p in found.Where(p=>File.Exists(Path.Combine(p,"GTA5.exe"))))
+                try{real.Add(GameFolder.Real(p));}catch(InvalidDataException){}catch(System.ComponentModel.Win32Exception){}
+            return real.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
         public static string OpenXrRuntime(){
             try{using(var k=Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Khronos\OpenXR\1")){if(k!=null){var v=k.GetValue("ActiveRuntime") as string;if(!String.IsNullOrEmpty(v)&&File.Exists(v))return v;}}}catch(Exception){}

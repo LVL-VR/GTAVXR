@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../core/menu/settings_file.h"
 #include <windows.h>
 #include <stdio.h>
 #include "../../../core/ui/ui_element_calibration.h"
@@ -29,10 +30,10 @@ inline bool saveVisibility(const char* path, const GxUiVisibility& p)
         return false;
     char value[32];
     sprintf_s(value, "%u", p.mask);
-    if (!WritePrivateProfileStringA("UiVisibility1", "mask", value, path))
+    if (!gx_settings_file::write("UiVisibility1", "mask", value, path))
         return false;
     sprintf_s(value, "%d", p.pausePercent);
-    return WritePrivateProfileStringA("PausePanel1", "percent", value, path) != 0;
+    return gx_settings_file::write("PausePanel1", "percent", value, path) != 0;
 }
 static const char* const ElementNames[Count] = {"money",    "notifications", "phone", "help",  "subtitles",
                                                 "location", "status",        "other", "wanted"};
@@ -158,8 +159,8 @@ inline bool saveElements(const char* path, const GxUiElementProfiles& profiles)
         return false;
     char menuValue[24];
     sprintf_s(menuValue, "%d", profiles.menuPercent);
-    if (!WritePrivateProfileStringA("NativeMenu1", "percent", menuValue, path) ||
-        !WritePrivateProfileStringA("NativeMenu1", "version", "1", path))
+    if (!gx_settings_file::write("NativeMenu1", "percent", menuValue, path) ||
+        !gx_settings_file::write("NativeMenu1", "version", "1", path))
         return false;
     char section[4096] = {};
     size_t used = 0;
@@ -171,7 +172,7 @@ inline bool saveElements(const char* path, const GxUiElementProfiles& profiles)
         if (kind == Wanted)
         {
             section[used] = 0;
-            if (!WritePrivateProfileSectionA("WristElements1", section, path))
+            if (!gx_settings_file::writeSection("WristElements1", section, path))
                 return false;
             memset(section, 0, sizeof(section));
             used = 0;
@@ -203,6 +204,6 @@ inline bool saveElements(const char* path, const GxUiElementProfiles& profiles)
     section[used] = 0; // WritePrivateProfileSectionA requires a double-NUL list.
     // Separate native section survives an older candidate writing its eight
     // RIGHT profiles.83 never overwrites unrelated calibrations/settings.
-    return WritePrivateProfileSectionA("WristWanted1", section, path) != 0;
+    return gx_settings_file::writeSection("WristWanted1", section, path) != 0;
 }
 }

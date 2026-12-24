@@ -36,23 +36,24 @@ namespace GtavxrSuite {
         const string Resource = "GtavxrSuite.Distribution.Bundle";
         const int MiB = 1024 * 1024;
         const string Exe = "GTAVXR_SourceBaseline.exe";
-        const string ReleaseName = "embedded-gtavxr-1-0-5";
+        const string ReleaseName = "embedded-gtavxr-1-1-0";
         const string BaseHash = "677E4E355CFBDB13273B1D992407E3C261B3A108DC4DD5C8A0C4C1DA651802E5";
-        const string TargetHash = "A6776E715859B9299A2951018FE639198FA7B7CCEA5322985B6A06C99ABE390D";
+        const string TargetHash = "D568D2EAEBDCC5D0B99B6149A705B94F1CA4F6E821AF5A87109CBA1C635E7AB5";
         const string CodecHash = "8F07E1112ED283E5CD2798833E9A3C32D8961381BC36DA04AF57A1B0CA9BD40B";
         const string Table = "scripthost/ScriptHookVDotNet.gtavxr-memory.txt";
-        internal const string VersionId = "gtavxr-1-0-5";
+        internal const string VersionId = "gtavxr-1-1-0";
+        internal const string Release105Id = "gtavxr-1-0-5";
         internal const string Release104Id = "gtavxr-1-0-4";
         internal const string Release103Id = "gtavxr-1-0-3";
         internal const string Release102Id = "gtavxr-1-0-2";
         internal const string PreviousVersionId = "gtavxr-1-0-0";
 
         internal static bool HasSessionFixes(string versionId){
-            return versionId==VersionId||versionId==Release104Id||versionId==Release103Id||versionId==Release102Id||versionId=="gtavxr-1-0-1";
+            return versionId==VersionId||versionId=="gtavxr-1-0-6"||versionId=="gtavxr-1-0-7"||versionId=="gtavxr-1-0-8"||versionId=="gtavxr-1-0-9"||versionId==Release105Id||versionId==Release104Id||versionId==Release103Id||versionId==Release102Id||versionId=="gtavxr-1-0-1";
         }
         // Earlier embedded releases this one recognizes (published or local candidates), for migration.
         internal static bool KnownEarlier(string versionId){
-            return versionId==PreviousVersionId||versionId=="gtavxr-1-0-1"||versionId==Release102Id||versionId==Release103Id||versionId==Release104Id;
+            return versionId=="gtavxr-1-0-6"||versionId=="gtavxr-1-0-7"||versionId=="gtavxr-1-0-8"||versionId=="gtavxr-1-0-9"||versionId==Release105Id||versionId==PreviousVersionId||versionId=="gtavxr-1-0-1"||versionId==Release102Id||versionId==Release103Id||versionId==Release104Id;
         }
         internal static bool UsesStoryData(string versionId){
             return HasSessionFixes(versionId)||versionId==PreviousVersionId;
@@ -70,8 +71,22 @@ namespace GtavxrSuite {
         internal static readonly string[] InstalledRuntime = Runtime.OrderBy(path => path, StringComparer.Ordinal).ToArray();
 
         internal static bool HasSessionMinidump(VersionManifest version) {
-            return version.embedded_release&&version.id==VersionId&&version.files!=null&&
-                version.files.Any(a=>a!=null&&a.path==Exe&&a.sha256==TargetHash);
+            return version.embedded_release&&version.files!=null&&
+                version.files.Any(a=>a!=null&&a.path==Exe&&
+                    (version.id==VersionId&&a.sha256==TargetHash||
+                     version.id=="gtavxr-1-0-6"&&a.sha256=="CC97D9BC0AC21472058CCE850AACE4E7D791FC67B9D4FA583CAAF55BF937CBD5"||
+                     version.id=="gtavxr-1-0-8"&&a.sha256=="151B465B5B05148DFCB681AEAAAEAA750C40CC04CF0246EA1E4CD213A52B96FF"||
+                     version.id=="gtavxr-1-0-8"&&a.sha256=="2D4B978F2F63121E75BA33B7F9B4EAACD87ED83E658480E74AA502C3DAA779D6"||
+                     version.id=="gtavxr-1-0-9"&&a.sha256=="0CF97FE67754F405759B6488D3630AB81119FD816BE37C753784A7DE0B8A4EFC"||
+                     version.id=="gtavxr-1-0-9"&&a.sha256=="2A96DBE3B4D93F14D6BC495570FA9E55A4614859913C10F0E360BFB90BF59768"||
+                     version.id=="gtavxr-1-0-9"&&a.sha256=="403A2440E030D51FB82E7AF901B7747CB145526CD6A122337095DDD2B220E1EF"||
+                     version.id=="gtavxr-1-0-9"&&a.sha256=="44807CDB15CE11D8D4232EF6F01DD24B308318E105900B0E2DB2A1B6EA662A6A"||
+                     version.id=="gtavxr-1-0-9"&&a.sha256=="7E2C7393235356579494032AA9911A34E9BF7263CE9301403B29CEAEAC53AA6E"||
+                     version.id=="gtavxr-1-0-9"&&a.sha256=="933171983755695F9D201AAC6C7C3DE61C991E0E0E477D2F21F14D712A135CA3"||
+                     version.id=="gtavxr-1-0-9"&&a.sha256=="A4773B9C0207BFFB98FBBA937684037C5FC12841DA91376862CD70A2709B31FE"||
+                     version.id=="gtavxr-1-0-9"&&a.sha256=="DEFFC092F2BFEF8EFBBE337A79D4EFCC016F83C9FAAFEDF1722198CE626812D8"||
+                     version.id=="gtavxr-1-0-7"&&a.sha256=="8E4F71754816D7AF77178D0057FFA3DD88F7F3B7E348A35480CBCE4C39EF1FC0"||
+                     version.id==Release105Id&&a.sha256=="A6776E715859B9299A2951018FE639198FA7B7CCEA5322985B6A06C99ABE390D"));
         }
 
         // What an embedded version record lacks against its mandatory runtime; empty when complete. This release requires
@@ -87,7 +102,7 @@ namespace GtavxrSuite {
             var names = listed.Where(f => f != null && !String.IsNullOrEmpty(f.path)).Select(f => f.path).ToList();
             foreach (var twice in names.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
                 gaps.Add(twice.Key + " (listed twice)");
-            IEnumerable<string> required = version.id == VersionId ? InstalledRuntime
+            IEnumerable<string> required = (version.id == VersionId || version.id == "gtavxr-1-0-6" || version.id == "gtavxr-1-0-7" || version.id == "gtavxr-1-0-8" || version.id == "gtavxr-1-0-9" || version.id == Release105Id) ? InstalledRuntime
                 : version.launch != null && version.launch.session_mode == "suite"
                     ? new[] { "gtavxr_native_openxr.dll", "openxr_loader.dll" } : new[] { "gtavxr_native_openxr.dll" };
             var have = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
@@ -99,7 +114,7 @@ namespace GtavxrSuite {
             get { return Assembly.GetExecutingAssembly().GetManifestResourceInfo(Resource) != null; }
         }
 
-        static byte[] Descriptor(CancellationToken cancel) {
+        internal static byte[] Descriptor(CancellationToken cancel) {
             using (var resource=Assembly.GetExecutingAssembly().GetManifestResourceStream(Resource)) {
                 Require(resource!=null && resource.Length<=320L*MiB,"BUNDLE_UNAVAILABLE");
                 using (var archive=new ZipArchive(resource,ZipArchiveMode.Read)) {

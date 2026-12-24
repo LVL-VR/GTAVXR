@@ -15,8 +15,8 @@ Check your download's SHA-256 against the value in the release notes for the ver
 | Issue | What to do |
 | --- | --- |
 | **The camera is out of place after a mission.** You may appear below the map, see only the ocean, or face an unexpected direction. | Face forward in your usual playing posture and select **VR Menu → Recenter**. Do the same if your position or body pose is out of alignment. [How to recenter](TROUBLESHOOTING.md#recenter-the-view) |
-| **Cutscenes can be disorienting.** Some perspective changes are abrupt in Current VR Camera. | Use **Stereo Theatre**, the default for supported cutscenes. For other sequences, skip the cutscene when the game allows. Recenter after returning to gameplay if the view is out of place. [Cutscene presentation](VR_MENU.md#watch-cutscenes-in-stereo-theatre) |
-| **The first switch from Michael to Trevor can fail in North Yankton.** The character wheel may close when you try to select Trevor with motion controllers. | When the guard grabs Michael, press **F10**. Hold **Left Alt**, move the mouse toward Trevor, then release **Alt**. You can also switch with a standard gamepad. Press **F10** again to return to VR. [Prologue walkthrough](FIRST_SESSION.md#starting-a-new-game) |
+| **Cutscenes can be disorienting.** Some perspective changes are abrupt in Current VR Camera. | Use **3D cinema**, the default for supported cutscenes. For other sequences, skip the cutscene when the game allows. Recenter after returning to gameplay if the view is out of place. [Cutscene presentation](VR_MENU.md#watch-cutscenes-in-3d-cinema) |
+| **North Yankton: manual fallback if the first switch does not complete.** Version 1.1.0 switches to Trevor automatically at the guard checkpoint. | When the guard grabs Michael, press **F10**. Hold **Left Alt**, move the mouse toward Trevor, then release **Alt**. You can also switch with a standard gamepad. Press **F10** again to return to VR. [Prologue walkthrough](FIRST_SESSION.md#starting-a-new-game) |
 | **A mission step does not advance with motion controllers.** | Press **F10**, finish that step in flatscreen with a keyboard and mouse or a standard gamepad, then press **F10** again to return to VR. |
 
 For your first session, load a save at **Franklin and Lamar**. If you start a new game, you can complete the entire prologue with VR off. [First session](FIRST_SESSION.md)
@@ -41,6 +41,10 @@ If the game crashes or you cannot relaunch after shutdown, see [Crashes and bloc
 - If you enable OFXR frame generation, disable **SSW** in Virtual Desktop to avoid running two interpolation modes at once. [Set up OFXR](GRAPHICS.md#ofxr-bridge)
 
 Use a different SteamVR menu key in **Suite → Settings → SteamVR menu key** if your OFXR release uses **F9** for logging, or enable OFXR diagnostic logging in its tray before play. [Graphics and OFXR](GRAPHICS.md#ofxr-bridge)
+
+- With DLSS, the view through a windscreen can look soft or leave a trail. Try **Sharper windscreen with DLSS**. [Blur through the windscreen](GRAPHICS.md#blur-through-the-windscreen)
+- Some shadows flicker or show in one eye with **NVIDIA PCSS** soft shadows. Let the Suite use **Softest** in VR. [GTA graphics settings](GRAPHICS.md#gta-graphics-settings)
+- Some players see a flash or a reflection of the sun in one eye. The cause is not known. If you can repeat it, [capture both eyes](TROUBLESHOOTING.md#capture-both-eyes) and include the place, the time of day and the weather.
 
 ## SteamVR
 

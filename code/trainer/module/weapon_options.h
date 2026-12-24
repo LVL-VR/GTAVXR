@@ -100,10 +100,11 @@ class WeaponOptions {
   direction=tw::normal(tw::sub(tw::offset(gun,1.f,0,0),base));return tw::length(direction)>.5f;
  }
  // RaycastResult::Raycast(source,direction,distance,Everything,ignore) with the synchronous LOS probe.
- static bool ray(const tw::V3&from,const tw::V3&direction,float distance,int ignore,tw::V3&hit,int&entity){
+ static bool ray(const tw::V3&from,const tw::V3&direction,float distance,int ignore,tw::V3&hit,int&entity,tw::V3*surface=NULL){
   const tw::V3 to=tw::add(from,tw::mul(direction,distance));const int test=sn::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(from,to,-1,ignore,7);
   int any=0;tw::V3 normal=tw::v3(0,0,0);hit=to;entity=0;
   if(sn::GET_SHAPE_TEST_RESULT(test,&any,&hit,&normal,&entity)!=2||!any){hit=to;entity=0;return false;}
+  if(surface)*surface=normal;
   if(!tw::exists(entity))entity=0;return true;
  }
  int aimedEntity(int ped)const{tw::V3 o,d,h;int e=0;if(!aim(ped,o,d))return 0;ray(o,d,300.f,ped,h,e);return e;}
@@ -228,12 +229,40 @@ class WeaponOptions {
   const int t=aimedEntity(ped);if(!t||!sn::IS_ENTITY_A_PED(t)||sn::IS_ENTITY_DEAD(t,false)||!sn::IS_WEAPON_VALID(static_cast<int>(weapon)))return;
   sn::SET_PED_SHOOTS_AT_COORD(ped,sn::GET_PED_BONE_COORDS(t,31086,tw::v3(0,0,0)),false);
  }
+ bool laserAim114(int ped,tw::V3& o,tw::V3& d){
+  uint64_t response[3]={};
+  if(sn::call(UINT64_C(0x4758524159313134),NULL,0,response)){
+   float a[6];memcpy(a,response,sizeof(a));
+   o=tw::v3(a[0],a[1],a[2]);d=tw::normal(tw::sub(tw::v3(a[3],a[4],a[5]),o));
+   if(tw::length(d)>.5f)return true;
+  }
+  return aim(ped,o,d);
+ }
  void laserTick(int ped,uint32_t weapon){
   const unsigned g=group(weapon);if(g==GROUP_EXTINGUISHER||g==GROUP_MELEE||g==GROUP_SPILLABLE||g==GROUP_THROWABLE||sn::IS_PED_RELOADING(ped))return;
-  tw::V3 o,d,hit;int e=0;if(!aim(ped,o,d))return;
-  if(ray(o,d,300.f,ped,hit,e))hit=tw::add(hit,tw::v3(0,0,-.07f));else hit=tw::add(o,tw::mul(d,1000.f));
-  const float dist=tw::distance(tw::position(ped),hit);const float dot=dist<7.f?.009f:.016f;
+  tw::V3 o,d,hit;int e=0;if(!laserA_||!laserAim114(ped,o,d))return;
+  tw::V3 surface=tw::v3(0,0,0);
+  const bool contact=ray(o,d,300.f,ped,hit,e,&surface);
+  // Keep the line on its actual ray. Offset only the dot onto the visible face.
+  if(!contact)hit=tw::add(o,tw::mul(d,300.f));
+  const float dist=tw::distance(tw::position(ped),hit);const float dot=dist<5.f?.014f:(dist>48.f?.1344f:dist*.0028f);
+  // One by-value segment per update. The paired host projects it once per world view.
+  const float shape115[10]={o.x,o.y,o.z,hit.x,hit.y,hit.z,surface.x,surface.y,surface.z,dot};
+  uint64_t payload115[6]={},reply115[3]={};
+  memcpy(payload115,shape115,sizeof(shape115));
+  payload115[5]=uint64_t(laserR_&255)|(uint64_t(laserG_&255)<<8)|(uint64_t(laserB_&255)<<16)|
+                (uint64_t(laserA_&255)<<24)|(uint64_t(contact)<<32);
+  if(sn::call(UINT64_C(0x47584c4153313135),payload115,6,reply115)&&reply115[0])return;
   sn::DRAW_LINE(o,hit,laserR_,laserG_,laserB_,laserA_);
+  // A second pair of edges keeps the beam legible at stereo resolution, even against the sky.
+  const tw::V3 side=tw::normal(fabsf(d.z)<.9f?tw::v3(-d.y,d.x,0):tw::v3(0,-d.z,d.y));
+  for(int i=-1;i<=1;i+=2)
+   sn::DRAW_LINE(tw::add(o,tw::mul(side,i*.0012f)),tw::add(hit,tw::mul(side,i*dot*.22f)),laserR_,laserG_,laserB_,laserA_);
+  if(!contact)return;
+  surface=tw::normal(surface);
+  if(!(tw::length(surface)>.5f))surface=tw::mul(d,-1.f);
+  if(surface.x*d.x+surface.y*d.y+surface.z*d.z>0.f)surface=tw::mul(surface,-1.f);
+  hit=tw::add(hit,tw::mul(surface,dot*.6f));
   sn::DRAW_MARKER(28,hit,tw::v3(0,0,0),tw::v3(0,0,0),tw::v3(dot,dot,dot),laserR_,laserG_,laserB_,laserA_,false,false,2,false,NULL,NULL,false);
  }
 public:
@@ -305,6 +334,11 @@ public:
    if(tick(m,"Currently Held Weapon",fav,BoxTickIcon,BoxBlankIcon)){if(setFavourite(held,!fav))tw::notify(fav?"Weapon removed.":"Weapon added.");else tw::notify("Error: Unable to save favourites.");}
    m.description("Adds the weapon in your hand using its installed name.");}
   std::vector<std::pair<uint32_t,std::string> >f=favourites();
+  // A non-routing informational row keeps Back and the help strip visible.
+  if(f.empty()&&m.rows.empty()){
+   m.add("No favourite weapons",ActionRow,"");
+   m.description("Equip a weapon to add it here.");
+  }
   if(!f.empty())m.add("---Added Weapons---",BreakRow,"");
   for(size_t i=0;i<f.size();++i){if(m.add(f[i].second.empty()?label(f[i].first):f[i].second,ActionRow,"",ids_.item)&&m.event()==Accept){category_=9;weapon_=static_cast<int>(i);held_=false;}
    m.description("Y: remove from favourites.");}

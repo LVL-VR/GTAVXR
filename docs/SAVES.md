@@ -33,3 +33,9 @@ The Suite may display an imported save even when Story Mode starts the prologue 
 Use **Settings → Suite data → Open folder** to locate the active library. The default profiles folder is `%LOCALAPPDATA%\GTAVXR\Suite\profiles`. Each profile has its own `user` folder. Use the Suite’s **Save** tab to copy saves so the profile’s file list is updated as well.
 
 [Start at Franklin and Lamar or play through North Yankton](FIRST_SESSION.md)
+
+### If a starting point or recovery needs attention
+
+When you replace a starting point, the Suite prepares the new copy first. If a save is in use, close the program holding it and retry. If the Suite reports missing or changed VR settings, check that you are using the intended profile. Keep its saved settings together with its saves. Restoring a copy that requires a missing settings file stops before replacing the current saves.
+
+If complete removal points to a **recovered-profile** folder, open that folder and move it to a location outside all Suite libraries. Check your files there, then retry removal. This protects progress recovered after the original profile became unavailable.

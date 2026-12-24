@@ -64,14 +64,14 @@ class Ownership
                 barrier = false;
             return o;
         }
+        if (!tracked){entryDrain=true;return o;}
         if (entryDrain)
         {
             if (neutral)
                 entryDrain = false;
             return o;
         }
-        if (!tracked)
-            return o;
+
         o.x = (float)gx_loco::clamp(i.stick[1][0], -1, 1);
         o.y = (float)gx_loco::clamp(-i.stick[1][1], -1, 1);
         o.up = i.stick[1][1] > .55;

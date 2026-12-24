@@ -1,6 +1,6 @@
 #pragma once
 // shared helpers for the retained Vehicle/Weapon/Teleport pages. Every game operation is a
-// native through the generated typed binding (source_natives.h, exact source registrations) or a typed host operation
+// native through the generated typed binding (source_natives.h) or a typed host operation
 // (trainer_world_abi.h). Menyoo's retail-memory helpers (GTAmemory pools, handling pointers) are never used.
 #include "source_natives.h"
 #include "trainer_world_abi.h"

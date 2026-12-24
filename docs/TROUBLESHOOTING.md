@@ -15,6 +15,9 @@ If Microsoft Defender flags **GTAVXR.exe**, see [Microsoft Defender reports](KNO
 | **DELTA_BASE_MISMATCH** | The patch expects a different base file. Save the error and note your store and **GTA5.exe** version. If asked, include the file's SHA-256 so the base can be identified. |
 | **RETAIL_RESOURCE_MISMATCH** or **RETAIL_SHADER_BASE_MISMATCH** | Note the path shown in the message. Check whether a mod or update changed the corresponding Legacy files. Use your launcher to verify and repair the game files if needed. |
 | GTAVXR files are missing or damaged after installation | Close GTA and use **Settings → Check files**. If the error points to base Legacy files, follow the installer message. |
+| **There are files that are not GTAVXR's** | Choose **Set aside and continue**. [Files that are not GTAVXR's](#files-that-are-not-gtavxrs) |
+| The Suite data folder and the GTA folder cannot be inside each other | Choose another folder under **Settings → Suite data → Change**. |
+| The folder is a link the Suite cannot use | Choose the real GTA V folder. A Steam library linked from another local folder or drive works. A broken link, a network folder and a link inside the game folder do not. |
 | **There is not enough space on the disk** | Check the free space on both the GTA V Legacy drive and the drive shown under **Settings → Suite data**. Active mods can add temporary and installed files. |
 
 [Installation and maintenance](INSTALLATION.md) · [Store and headset compatibility](COMPATIBILITY.md)
@@ -26,19 +29,40 @@ If Microsoft Defender flags **GTAVXR.exe**, see [Microsoft Defender reports](KNO
 3. If you see the recovery notice, select **Fix now** and wait for it to clear. The notice can also appear after an interrupted installation.
 4. Select **Install GTAVXR** if the button is still available. If Windows denies access again, capture the error with its full path and leave the game folder as it is.
 
+### Files that are not GTAVXR's
+
+Another version, a modded copy or a download from another site can leave files where GTAVXR needs its own. The Suite lists them. **Set aside and continue** moves them to a folder of the Suite and goes on. Nothing is deleted. To return them, use **Settings → Files set aside → Put back**. A file whose place is taken by GTAVXR can go back after you uninstall GTAVXR from the game. GTA's own files are never offered.
+
+### Saves in OneDrive
+
+If your **Documents** folder is in OneDrive, some saves can be online only. When Windows cannot read one, the Suite names it. Open OneDrive and wait until it finishes syncing, or right-click the **Rockstar Games\GTA V** folder in File Explorer and choose **Always keep on this device**. Then try again.
+
 ### Windows drive fills when you select Play
 
 The Suite stores working files, profiles, and session recovery data under **%LOCALAPPDATA%\GTAVXR\Suite** by default, even when GTA V Legacy is installed on another drive. If the Windows drive runs out of space and stays full after a failed launch, stop retrying Play.
 
-Open **Settings → Suite data → Open folder**. For the default location, you can also paste **%LOCALAPPDATA%\GTAVXR\Suite** into File Explorer. Use **Properties** to check the total size and identify the largest folder or file. Keep your profiles and session files for recovery. Share the name and size of the largest item privately, along with the free space on the Windows drive and the GTA drive. If the Suite folder is small or missing, report that too. If you already uninstalled GTA V Legacy and want the space back, see [Remove GTAVXR completely](INSTALLATION.md#remove-gtavxr-completely).
+Open **Settings → Suite data → Open folder**. For the default location, you can also paste **%LOCALAPPDATA%\GTAVXR\Suite** into File Explorer. Use **Properties** to check the total size and identify the largest folder or file. Keep your profiles and session files for recovery. Share the name and size of the largest item privately, along with the free space on the Windows drive and the GTA drive. **Settings → Earlier sessions → Clean up old ones** sends the logs of old sessions to the Recycle Bin and keeps the last ten. If the Suite folder is small or missing, report that too. If you already uninstalled GTA V Legacy and want the space back, see [Remove GTAVXR completely](INSTALLATION.md#remove-gtavxr-completely).
 
 ## Crashes and blocked relaunches
 
-**Crash around an interior.** Version 1.0.5 fixes a crash when adjacent interiors share a portal and one of them unloads. If a crash still occurs, note the location, whether you were entering or leaving an interior, and which mods were enabled. Keep the session logs and the local minidump if one was written. [What to include in a report](#report-a-problem)
+**Crash around an interior.** Version 1.0.5 introduced a fix for a crash when adjacent interiors share a portal and one of them unloads. If a crash still occurs, note the location, whether you were entering or leaving an interior, and which mods were enabled. Keep the session logs and the local minidump if one was written. [What to include in a report](#report-a-problem)
 
-**Access is denied when you press Play after quitting GTA.** Update to 1.0.5. The Suite now ignores confirmed exited processes that Windows still lists. If it says GTA is running, wait for the session to finish closing before you retry. File permission errors that name a path still follow the [installation recovery steps](#access-denied-during-installation).
+**Access is denied when you press Play after quitting GTA.** [Update to 1.1.0](INSTALLATION.md#update-and-keep-your-data) if you are on an older version. The Suite ignores confirmed exited processes that Windows still lists. If it says GTA is running, wait for the session to finish closing before you retry. File permission errors that name a path still follow the [installation recovery steps](#access-denied-during-installation).
 
 ## Headset and controllers
+
+When you close a game in which VR did not show, the Suite says why.
+
+| What the Suite says | What to do |
+| --- | --- |
+| GTA and the headset use different graphics cards | Accept the offer of the Suite, or choose **Settings → GTAVXR graphics card → Use the high-performance one**. If the Suite does not offer it, that would not help on your PC. Connect the monitor to the graphics card, not to the motherboard. On a laptop, try without an external monitor. Restart the headset app. |
+| The headset program did not find a headset | Turn on the headset, connect it to the PC and open its app before **F10**. With more than one VR program, choose the right one in **Settings → Headset**. |
+| VR started and the headset stayed black | If the headset app kept the game waiting, put the headset on and close any panel open in it. If there was no valid head position, check the light, the cameras and the play area. Then press **F10**. |
+| The connection was lost | When the headset is connected again, press **F10** with the GTA window focused. You do not need to restart GTA. |
+| The graphics card stopped responding | Update its driver, remove any overclock and lower the graphics quality. Restart GTA. |
+
+If it stays the same, use **Settings → Last local session → Review report** and include it in your report.
+
 
 - Wait until you can control your character in Story Mode. If the headset still shows no game image, focus the GTA window and press **F10** once. If it stays in flatscreen, record the runtime selected in the Suite and any OpenXR error in the session log.
 - On the **Play** screen, the green SteamVR indicator means the Suite detected the runtime and found the SteamVR server process running. The game still has to open an OpenXR session and send frames to the headset.
@@ -60,7 +84,7 @@ Recentering usually resolves camera, position, and body pose alignment problems.
 
 ## Mods and graphics
 
-- If a mod is marked incompatible, open its entry and read the reason. Check that you have the Legacy edition, required add-ons, and no conflicts. Launch the same profile with that mod disabled to isolate the issue. [Mods](MODS.md)
+- If a mod had no effect, open the profile's **Mods** tab. It says why a mod or some of its files were not used in the last session. If a mod is marked incompatible, open its entry and read the reason. Check that you have the Legacy edition, required add-ons, and no conflicts. Launch the same profile with that mod disabled to isolate the issue. [Mods](MODS.md)
 - If DLSS or Neural Rendering does not activate, review **Settings → DLSS** and the active mode shown in the VR menu. Try **Native** to check the base experience. If the image changes when returning from pause, the scope or Stereo Theatre, report which transition triggered it. Keep the existing session OpenXR log so both eyes and any fallback can be checked. [Graphics](GRAPHICS.md)
 - If OFXR shows no data, enable its layer and **Export status.json** before starting GTA, then check its status while VR is active. The Suite shows the reason when a status does not belong to the running game. Use one frame generation or interpolation mode at a time. If **F10** opens OFXR too, change its menu key. In SteamVR, if **F9** also toggles OFXR diagnostic logging, configure a different GTAVXR menu key or turn OFXR logging on from its tray before launching. [OFXR Bridge](GRAPHICS.md#ofxr-bridge)
 
@@ -101,3 +125,42 @@ If the game crashed when applying graphics changes, record the settings you chan
 ## Report a problem
 
 Include the GTAVXR version, store and Legacy build, GPU and driver, headset and connection, OpenXR runtime, graphics preset, DLSS or NR, OFXR, and active mods. Describe the mission or action, the steps to reproduce the problem, what happened, and whether it also happens with a base profile. Attach the exact error or a screenshot if you can.
+
+## 1.1.0 camera and setup reports
+
+If the camera is displaced after a mission, report the mission/checkpoint, protagonist before and after, and whether a cutscene or seat change occurred. Keep the session logs. Recenter remains available as recovery, but does not identify the cause. Controller sleep with the headset still tracked is a separate case: report it separately from a Story handoff.
+
+For a missing library, use the [explicit recovery choices](INSTALLATION.md#missing-suite-library). For DLSS/NR or resolution reports, include **Last session** and the current runtime/graphics choice; a saved option is not proof that the corresponding processing ran.
+
+
+## Dummy Object capacity and session outcomes in 1.1.0
+
+When active imported map content or startup Online Maps requires it, the Suite prepares a minimum **Dummy Object** capacity of **20,000** in the profile's content overlay. It preserves safe larger values up to **65,536** and leaves other pools alone. A normal profile with no map source or startup Online Maps receives no added minimum. The retail RPF files are not rewritten for this adjustment. Online Maps enabled during play requires relaunching to change this startup capacity.
+
+If the fatal still reports **10010**, keep the full session locally. Share the error text, selected map options and relevant configuration values. Review logs before sending them privately. Session folders may contain backups of saves. Verify that you opened the current Suite and completed any required update; **Check files** does not change an older launcher's content-building policy. A profile with map content may need its content cache rebuilt on its first launch with this Suite. Do not install an unrelated global gameconfig or delete your library as the first diagnostic step.
+
+**A forced close and a crash can both leave a dump.** If you chose **Force GTA to close**, the Suite may save `exit-hang.dmp` even when the game was responding. A fatal error, an exception in the game log or a `native/gtavxr-crash.dmp` still counts as a crash. An unexpected hang or nonzero exit is also reported when you did not request a forced close.
+
+Keep the session folder on your PC. Share the exact message and reviewed report first. A memory dump can include private data. Never post it in a public issue.
+
+If another program briefly holds a profile or scripts directory, the Suite retries its atomic directory move for a bounded interval. A persistent failure names the source directory. Close the program using it and use the offered recovery/retry; do not delete the source or its session journal.
+
+## Short recordings
+
+Open **VR Menu → Settings → Diagnostics** during play. Choose **Driving**, **Camera** or **Story** to label a recording and return to the game. Reproduce the issue within 30 seconds. **Mark event** requests a sample when something happens. **Stop recording** ends it early. Starting another recording replaces the active timer. A load or player loss can end the recording.
+
+All three labels collect the same basic context so support can compare player location, headset position, tracking validity, sticks, simulated controls, seat, phone and recognized mission. The Suite keeps these entries locally under `sessions\<session>\native\native.log`. Search for `TRACE112`. This is a text log. Eye images require a separate action. Review the excerpt before sharing.
+
+**Driving** also records short timing samples for stereo world frames and keeps CPU measurements if GPU timestamps are unavailable. To compare motorcycle body views, stop on the same bike, keep the view still and record **Hands only**, then **Full body**, then **Hands only** again. Close the menu between changes. Keep image capture off during this comparison. The `DRIVE115` batches show the selected body view, CPU time inside the hand mesh filter, render thread elapsed time, GPU time for each eye and geometry cache activity. The GPU intervals and CPU work can overlap. Missing samples do not count as zero. Capture overhead can affect timing.
+
+When troubleshooting Laser Sight, equip a firearm, check **Toggle** and **Opacity** under **Cheat Menu → Weapon Options → Laser Sight**, close the menu and compare a nearby wall with open sky. A dot requires a hit. The first `LASER115` rows in the same log identify the hand and the drawing requests. Check each eye in normal first person with the phone camera closed. These entries alone cannot confirm visibility.
+
+## Capture both eyes
+
+For intermittent flicker choose **Three photos in 2 s**. Stay focused on the scene. Capture starts after two seconds, with at least 80 ms between samples. Allow a few more frames for the images to be saved. The three pairs share a 320 MiB capture budget. At high resolutions use the single capture below. A brief flash can fall between samples. Avoid measuring frame rate while capturing.
+
+Choose **VR Menu → Settings → Diagnostics → Save eye images in 5 s**. Return to the scene and keep the game focused. The next eligible stereo frame after five seconds saves a left and a right BMP plus a text report in the Suite data folder under `sessions\<session>\native`. Look for `snapshot-`. A subtitle image is saved separately when available. The eye images show the scene including Theatre before the runtime overlays separate HUD layers. The report records the layer count, Theatre state, subtitle presence, per-eye sizes, SR and NR status and the world filter applied. A partial pair or a missing image is not evidence that a layer was invisible in the headset.
+
+Saving can briefly pause the game and uses disk space. Only request it when needed. Nothing is uploaded automatically. Check personal information before sharing any files.
+
+**Optional report.** In Suite Settings choose **Review report**. This shows the last local session, including game and bridge hashes when available, the effective resolution and how the session ended. A close with **Force GTA to close** is shown as closed by you. Edit the text before saving it locally. No dump, save, profile name or installation path is attached. Nothing is sent automatically.

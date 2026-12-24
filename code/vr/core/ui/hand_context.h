@@ -26,7 +26,7 @@ enum Action
     SPECIAL_ABILITY,
     GRAB,
     RELEASE,
-    TWO_HAND_GRAB
+    TWO_HAND_GRAB, GUIDE_CARD114
 };
 enum Input
 {
@@ -37,7 +37,7 @@ enum Input
     BOTH_CLICKS_RELEASE,
     RIGHT_TRIGGER_RELEASE,
     HAND_GRIP_PRESS,
-    DOUBLE_LCLICK
+    DOUBLE_LCLICK, CUSTOM114, GRIP_TAP114
 };
 struct Candidate
 {
@@ -61,12 +61,12 @@ inline bool knownAction(Owner owner, Action action, Input input, unsigned hand)
 {
     if (hand >= 2)
         return false;
-    return (owner == PHONE && hand == 1 && action == PHONE_NAVIGATE && input == RIGHT_A_B_STICK) ||
+    return ((owner==MISSION||owner==FREE)&&action==GUIDE_CARD114&&input==NO_INPUT)|| (owner == PHONE && hand == 1 && action == PHONE_NAVIGATE && input == RIGHT_A_B_STICK) ||
            (owner == SUPPORT && hand == 0 && action == RELEASE_SUPPORT && input == LEFT_TRIGGER_RELEASE) ||
            (owner == SUPPORT && hand == 1 && action == RELEASE_SUPPORT && input == RIGHT_TRIGGER_RELEASE) ||
            (owner == SUPPORT && action == RELEASE_SUPPORT && input == HAND_GRIP_RELEASE) ||
-           (owner == VEHICLE && action == RELEASE_CONTROL && input == HAND_GRIP_RELEASE) ||
-           (owner == FREE && hand == 0 && action == SPECIAL_ABILITY && input == DOUBLE_LCLICK) ||
+           (owner == VEHICLE && action == RELEASE_CONTROL && (input == HAND_GRIP_RELEASE||input==GRIP_TAP114)) ||
+           (owner == FREE && action == SPECIAL_ABILITY && ((hand==0&&input==DOUBLE_LCLICK)||input==CUSTOM114)) ||
            (owner == PHYSICS && action == RELEASE && input == HAND_GRIP_RELEASE) ||
            (owner == PHYSICS && (action == GRAB || action == TWO_HAND_GRAB) && input == HAND_GRIP_PRESS);
 }

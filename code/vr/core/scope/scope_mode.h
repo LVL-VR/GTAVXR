@@ -33,13 +33,13 @@ inline const char* viewLabel(int v, bool es)
     switch (parseView(v))
     {
     case NATIVE_BOTH:
-        return es ? "Vista de mira: NATIVA, ambos ojos" : "Scope view: NATIVE, both eyes";
+        return es ? "Vista de mira: Ambos ojos" : "Scope view: Both eyes";
     case NATIVE_ONE:
-        return es ? "Vista de mira: NATIVA, un ojo" : "Scope view: NATIVE, one eye";
+        return es ? "Vista de mira: Un ojo" : "Scope view: One eye";
     case CROP:
-        return es ? "Vista de mira: recorte (con arma)" : "Scope view: crop (shows weapon)";
+        return es ? "Vista de mira: En el arma" : "Scope view: On the weapon";
     default:
-        return es ? "Vista de mira: DESACTIVADA" : "Scope view: OFF";
+        return es ? "Vista de mira: No" : "Scope view: Off";
     }
 }
 // Head-locked panel width in degrees: 60..110, step 10.

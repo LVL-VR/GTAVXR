@@ -135,6 +135,14 @@ class Transport
         out = lastBody_;
         return true;
     }
+    // Includes a fresh seed without a physics post. Used only for spatial
+    // hand-back accounting; not proof of a completed physics transaction.
+    bool spatialBody(Vec2& out) const
+    {
+        if (!ready()) return false;
+        out = lastBody_;
+        return true;
+    }
     // build169 item 1: the last posted body only when it was posted this frame or the previous one (else false)
     bool freshLastBody(Vec2& out, unsigned frame) const
     {

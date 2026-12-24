@@ -1,0 +1,42 @@
+name: Story Mode — mission or activity
+description: Report a problem reproduced with official GTAVXR on unmodded GTA V Legacy.
+title: '[Story VR] '
+body:
+- type: markdown
+  attributes:
+    value: '**Keep [Story VR] in the title.** Add the mission or activity and the exact step. [Search reports](https://github.com/LVL-VR/GTAVXR/issues?q=is%3Aissue%20in%3Atitle%20%22Story%20VR%22) first. Do not attach saves, full logs, crash dumps or personal information.'
+- type: checkboxes
+  id: baseline
+  attributes:
+    label: Clean test
+    options:
+    - label: I reproduced this on the official GTAVXR release with unmodded GTA V Legacy. No optional mods, third-party scripts, extra maps or cheats were active. Online maps in Story was off at launch.
+      required: true
+- type: input
+  id: scene
+  attributes:
+    label: Mission or activity, character and exact objective
+    placeholder: The Jewel Store Job — Michael, first display case
+  validations:
+    required: true
+- type: input
+  id: setup
+  attributes:
+    label: GTAVXR version, Legacy build and store, headset, controllers and runtime
+    placeholder: 1.1.0, Legacy 3889 Steam, Quest 3, Touch Plus, VDXR
+  validations:
+    required: true
+- type: textarea
+  id: repro
+  attributes:
+    label: How to reproduce it
+    description: Include the starting save, replay or checkpoint, prior mod use on the save, controls and relevant settings.
+  validations:
+    required: true
+- type: textarea
+  id: result
+  attributes:
+    label: What should happen and what happened instead
+    description: Did the objective advance and did normal controls return? Mention retries, workarounds or a short redacted clip if available.
+  validations:
+    required: true

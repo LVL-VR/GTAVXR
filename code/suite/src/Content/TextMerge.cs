@@ -20,8 +20,8 @@ namespace GtavxrSuite.Content {
     }
 
     // Three-way merge of the text data files (port of tools/mods/mods_text.py), grammars from the game's parsers:
-    //   popcycle.dat       Peds/PopCycle.cpp: POP_SCHEDULE: / name / rows / END_POP_SCHEDULE; '/' comment. Entry = a schedule.
-    //   relationships.dat  Peds/Relationships.cpp: Hate/Dislike/Like/Respect = relations of the current group. Entry = pair.
+    //   popcycle.dat       POP_SCHEDULE: / name / rows / END_POP_SCHEDULE; '/' comment. Entry = a schedule.
+    //   relationships.dat  Hate/Dislike/Like/Respect = relations of the current group. Entry = pair.
     //   *.ipl (text)       section / lines / 'end'. Entry = one line (numbers by value).
     // Output: ASCII, CRLF, no BOM; the mods' comment lines are not copied.
     public static class TextMerge {

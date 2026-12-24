@@ -71,19 +71,20 @@ inline bool localSeatOffset(gx_hands::V base, const int* mm, gx_hands::V& out)
 }
 // Software centering response, NOT force feedback. Strictly monotonic, no dead
 // zone and full travel preserved. Cars intentionally retain the linear contract.
-inline double centered(double x)
+inline double centered(double x, int boost=0)
 {
     x = gx_loco::clamp(x, -1, 1);
-    return x * (.45 + .55 * x * x);
+    const double soft = x * (.45 + .55 * x * x);
+    return boost <= 0 ? soft : soft + (x - soft) * (boost >= 100 ? 1.0 : boost * .01);
 }
-inline double uncentered(double y)
+inline double uncentered(double y, int boost=0)
 {
     double lo = -1, hi = 1;
     y = gx_loco::clamp(y, -1, 1);
     for (unsigned n = 0; n < 40; ++n)
     {
         const double x = (lo + hi) * .5;
-        if (centered(x) < y)
+        if (centered(x, boost) < y)
             lo = x;
         else
             hi = x;
@@ -218,7 +219,7 @@ class FlightStick
             z = gx_hands::add(z, gx_hands::mul(basis[c], initial[c].z));
         }
         // Native controls animate about their local X/Y axes. Aircraft caller
-        // supplies the actual source-native full-travel angles, not an HMD zone.
+        // supplies the vehicle full-travel angles, not an HMD zone.
         roll = gx_loco::clamp(atan2(-x.z, z.z) / maxRoll, -1, 1);
         pitch = gx_loco::clamp(atan2(y.z, y.y) / maxPitch, -1, 1);
         return true;

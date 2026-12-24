@@ -1,0 +1,32 @@
+name: Mod wishlist
+description: Request compatibility with one existing GTA V mod or describe a specific VR interaction.
+title: '[Mod Wishlist] '
+body:
+- type: markdown
+  attributes:
+    value: '**Keep [Mod Wishlist] in the title** and add the mod name. [Check the list](https://github.com/LVL-VR/GTAVXR/issues?q=is%3Aissue%20in%3Atitle%20%22Mod%20Wishlist%22%20sort%3Areactions-%2B1-desc) first and give an existing request a 👍. Please link to the original author. Do not upload mod files.'
+- type: input
+  id: mod
+  attributes:
+    label: Mod name and original download or project link
+    placeholder: Mod name — https://…
+  validations:
+    required: true
+- type: dropdown
+  id: tested
+  attributes:
+    label: Have you tried it with GTAVXR?
+    options:
+    - I have not tried it yet
+    - It does not load
+    - It works partly
+    - It works but needs VR controls
+  validations:
+    required: true
+- type: textarea
+  id: goal
+  attributes:
+    label: What would you like to do in VR?
+    description: Describe the interaction or problem. If tested, include GTAVXR and mod versions, dependencies and any workaround.
+  validations:
+    required: true

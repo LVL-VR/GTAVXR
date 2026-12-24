@@ -185,9 +185,11 @@ namespace GtavxrSuite {
                     (disk.RequiredBytes.HasValue?"\n"+L.F("err.space.required",disk.RequiredBytes.Value/1073741824.0):"");
             }
             if(e is GameConflictException)return L.S("err.conflict")+"\n"+e.Message;
+            if(CloudFiles.Unavailable(e)||e is CloudFileException)return CloudText(e);
             string m=e.Message??"";
             if(m=="GAME_RUNNING")return L.S("err.running");
             if(m=="VERSION_MISSING")return L.S("err.version");
+            if(m.StartsWith("DIRECTORY_BUSY:",StringComparison.Ordinal))return L.F("run.directory.busy",m.Substring("DIRECTORY_BUSY:".Length));
             if(m=="INSTALL_REQUIRED")return L.S("dist.required");
             if(m.StartsWith("INSTALL_RUNTIME_INCOMPLETE:",StringComparison.Ordinal))return L.S("dist.runtime.incomplete")+"\n"+m.Substring("INSTALL_RUNTIME_INCOMPLETE:".Length);
             if(m.StartsWith("INSTALL_RUNTIME_CHANGED:",StringComparison.Ordinal))return L.S("dist.runtime")+"\n"+m.Substring("INSTALL_RUNTIME_CHANGED:".Length);
@@ -196,6 +198,8 @@ namespace GtavxrSuite {
             if(m=="CONTENT_PROFILE_TWICE")return L.S("err.content2");
             if(m=="NO_CONTENT_MODS")return L.S("err.nocontent");
             if(m=="RECOVERY_REQUIRED")return L.S("rec.body");
+            if(m=="COPY_INCOMPLETE")return L.S("copy.incomplete");
+            if(m.StartsWith("RECOVERED_FILES:",StringComparison.Ordinal))return L.F("remove.recovered",m.Substring("RECOVERED_FILES:".Length));
             if(m=="REMOVE_UPDATE_PENDING")return L.S("set.remove.update_pending");
             if(m.StartsWith("RECOVERY_SAVE_LOCATION_CHANGED:",StringComparison.Ordinal))
                 return L.S("rec.save.path")+"\n"+m.Substring("RECOVERY_SAVE_LOCATION_CHANGED:".Length).Trim();
@@ -204,6 +208,12 @@ namespace GtavxrSuite {
             if(m=="NO_SPACE")return L.S("err.space");
             if(m=="NOT_LEGACY_3889")return L.S("err.retail");
             if(m=="LEGACY_REPO_ONLY")return L.S("err.legacyrepo");
+            if(m.StartsWith(GameFolder.Broken,StringComparison.Ordinal))return L.S("err.link.broken")+"\n\n"+m.Substring(GameFolder.Broken.Length);
+            if(m.StartsWith("Reparse point rejected: ",StringComparison.Ordinal))return L.S("err.link.inside")+"\n"+m.Substring("Reparse point rejected: ".Length);
+            // The package is unpacked beside the Suite's data: that fails exactly when the data is inside the game folder.
+            if(m==GameFolder.DataInside||m=="BUNDLE_STAGING_PATH")return L.S("err.data.game");
+            if(m.StartsWith("SET_ASIDE_FILES:",StringComparison.Ordinal))return L.S("aside.remove")+"\n"+m.Substring("SET_ASIDE_FILES:".Length);
+            if(m.StartsWith("RECYCLE_FAILED:",StringComparison.Ordinal))return L.S("hist.failed")+"\n"+m.Substring("RECYCLE_FAILED:".Length);
             if(m=="DATA_LOCATION_OVERLAP")return L.S("set.data.overlap");
             if(m=="DATA_LOCATION_EXISTS")return L.S("set.data.exists");
             if(m.StartsWith("DATA_LOCATION_UNAVAILABLE:",StringComparison.Ordinal))return L.S("set.data.missing")+"\n"+m.Substring("DATA_LOCATION_UNAVAILABLE:".Length).Trim();
@@ -223,17 +233,46 @@ namespace GtavxrSuite {
             return L.S("err.generic")+"\n\n"+m;
         }
 
+        static string CloudText(Exception e){
+            CloudFileException cloud=null;
+            for(Exception at=e;at!=null&&cloud==null;at=at.InnerException)cloud=at as CloudFileException;
+            var files=cloud==null?new List<string>():cloud.Files;
+            string list=files.Count==0?e.Message:String.Join("\n",files.Take(6))+(files.Count>6?"\n"+L.F("err.cloud.more",files.Count-6):"");
+            return L.F("err.cloud",list,System.IO.Path.Combine("Rockstar Games","GTA V"));
+        }
+
         // ---------- dialogs ----------
+        // Two real answers; closing the question changes nothing.
+        public void Ask(string title,string body,string first,Action onFirst,string second,Action onSecond,bool cancel=true){
+            var buttons=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,8,0,0)};
+            foreach(var b in new[]{U.Btn(first,"Primary",()=>{CloseOverlay();Guard(onFirst);}),U.Btn(second,"Btn",()=>{CloseOverlay();Guard(onSecond);}),cancel?U.Btn(L.S("cancel"),"Ghost",CloseOverlay):null}){
+                if(b==null)continue;
+                b.Margin=new Thickness(10,8,0,0);buttons.Children.Add(b);
+            }
+            ShowOverlay(Card(U.Col(10,U.Text(title,24,Theme.Text,true,FontWeights.SemiBold),U.Text(body,15,Theme.Mist),buttons),620));
+        }
+        // Files of another program where GTAVXR needs its own: with the player's yes they are set aside and the work goes on.
+        internal bool OfferSetAside(Exception error,Action retry){
+            var conflict=error as GameConflictException;
+            if(conflict==null||conflict.Files.Count==0)return false;
+            var files=new List<string>(conflict.Files);
+            string list=String.Join("\n",files.Take(12))+(files.Count>12?"\n"+L.F("err.cloud.more",files.Count-12):"");
+            Confirm(L.S("aside.title"),L.F("aside.body",list),L.S("aside.go"),
+                    ()=>RunTask(L.S("aside.working"),()=>{new SetAside(S.Env).Move(files);return null;},null,()=>{S.Reload();retry();}),false);
+            return true;
+        }
         // New profile. test=true starts it as a test profile; modId: "Probar" from the library (that mod already on).
         public void NewProfile(){NewProfile(false,null);}
         public void NewProfile(bool test,string modId){
             var mod=modId==null?null:S.Mod(modId);
             var name=new TextBox{Text=mod!=null?L.F("try.name",ShortName(mod)):L.S(test?"new.name.test":"new.name"),Style=(Style)Application.Current.Resources["Field"]};
             var versions=S.Versions.Where(v=>(S.Dev||v.channel!="test")&&(mod==null||mod.WorksWith(v))).ToList();
-            string vsel=S.Selected!=null&&versions.Any(v=>v.id==S.Selected.version)?S.Selected.version:(versions.Count>0?versions[0].id:null);
+            string vsel=S.Selected!=null&&versions.Any(v=>v.id==S.Selected.version)?S.Selected.version:(versions.Count==1?versions[0].id:null);
             string mode=S.Selected!=null&&test?"dup":"copy";int color=S.Profiles.Count%Theme.Bands.Length;
             bool testOn=test;
             var vrow=new WrapPanel();var srow=new WrapPanel();
+            var validation=U.Text("",14,Theme.Mist);validation.Visibility=Visibility.Collapsed;
+            Action<string> invalid=key=>{validation.Text=L.S(key);validation.Visibility=Visibility.Visible;};
             var testSwitch=new CheckBox{Style=(Style)Application.Current.Resources["Switch"],IsChecked=testOn,VerticalAlignment=VerticalAlignment.Center};
             var tape=U.Tape(null,8);tape.Visibility=testOn?Visibility.Visible:Visibility.Collapsed;
             testSwitch.Click+=(o,e)=>{testOn=testSwitch.IsChecked==true;tape.Visibility=testOn?Visibility.Visible:Visibility.Collapsed;};
@@ -247,7 +286,9 @@ namespace GtavxrSuite {
             };
             paint();
             var create=U.Btn(L.S("new.create"),"Primary",()=>{
-                string n=(name.Text??"").Trim();if(n.Length==0||vsel==null)return;
+                string n=(name.Text??"").Trim();
+                if(n.Length==0){invalid("new.name.required");name.Focus();return;}
+                if(vsel==null||S.Version(vsel)==null){invalid(versions.Count==0?"new.version.required":"new.version.choose");return;}
                 CloseOverlay();
                 Guard(()=>{
                     Profile p;
@@ -271,7 +312,12 @@ namespace GtavxrSuite {
             var title=mod!=null?L.F("try.title",mod.name):L.S("new.title");
             var body=U.Col(14,new StickerText(title.ToUpperInvariant(),28),
                 U.Col(6,U.Label(L.S("prof.name"),Theme.Mist),name),U.Col(6,U.Label(L.S("f.version"),Theme.Mist),vrow),U.Col(6,U.Label(L.S("new.saves"),Theme.Mist),srow),
-                U.Col(8,tape,testRow),buttons);
+                U.Col(8,tape,testRow),validation,buttons);
+            if(versions.Count==0){
+                invalid("new.version.required");
+                if(EmbeddedRelease.Available)
+                    body.Children.Insert(3,U.Btn(L.S("dist.install"),"Btn",()=>{CloseOverlay();InstallEmbedded(null);}));
+            }
             ShowOverlay(Card(body,640));
             name.Focus();name.SelectAll();
         }
@@ -343,7 +389,8 @@ namespace GtavxrSuite {
             int na=(r.aside==null?0:r.aside.Count)-(r.aside_kept==null?0:r.aside_kept.Count);
             if(na>0)line(0,L.F("run.aside",na),null);
             if(r.exit_hang=="closed-after-exit-file")line(1,L.S("fl.exithang"),r.exit_dump);
-            string word=r.aborted?L.S("fl.aborted"):r.result=="cancelled"?L.S("fl.cancelled"):L.S("fl.done");
+            string headset=HeadsetText(r);if(headset!=null)line(1,L.S("vr.title"),headset);
+            string word=r.result=="failed"?L.S("fl.failed"):r.aborted?L.S("fl.aborted"):r.result=="cancelled"?L.S("fl.cancelled"):L.S("fl.done");
             var undo=U.Btn(L.S("fl.undo"),"Ghost",()=>Confirm(L.S("fl.undo"),L.F("fl.undo.q",p.name),L.S("fl.undo"),()=>{S.Imp.UndoSession(p.id,r.id);S.Reload();Toast(L.S("fl.undone"));},false));
             undo.IsEnabled=S.Lib.ReadCopy(p.id,"history/"+r.id)!=null;
             var promote=U.Btn(L.S("fl.promote"),"Btn",()=>Promote(p));
@@ -431,6 +478,7 @@ namespace GtavxrSuite {
                 var kept=S.Session.LastUpdateKept;
                 return kept==null||kept.Count==0?L.S("dist.ready"):L.S("dist.ready")+"\n\n"+L.F("dist.kept",kept.Count,System.IO.Path.GetDirectoryName(kept[0]));
             },error=>{
+                if(OfferSetAside(error,()=>InstallEmbedded(profileId,options)))return true;
                 var optional=error as OptionalComponentException;
                 if(optional==null) return false;
                 Confirm(L.S("compat.title"),L.Codes(optional.Message)+"\n\n"+L.S("compat.once"),L.S("compat.continue"),
@@ -441,7 +489,36 @@ namespace GtavxrSuite {
 
         // ---------- play ----------
         public void Play(string profileId){
+            if(S.Busy||AskFirst(profileId))return;
             Play(profileId,new PlayOptions());
+        }
+        // What the player decides once, before the first Play where it matters. The answer goes on to Play.
+        bool AskFirst(string profileId){
+            var profile=S.Lib.Profile(profileId);
+            if(S.Demo||profile==null)return false;
+            if(SoftShadows.MustAsk(S.Env,profile)){
+                Action<string> answer=value=>{SetShadows(profileId,value);Play(profileId);};
+                Ask(L.S("shadow.title"),L.S("shadow.body"),L.S("shadow.soft"),()=>answer(SoftShadows.Soft),L.S("shadow.keep"),()=>answer(SoftShadows.Keep));
+                return true;
+            }
+            return false;
+        }
+        internal void SetShadows(string profileId,string value){
+            var profile=S.Lib.Profile(profileId);
+            if(profile.options==null)profile.options=new Dictionary<string,string>();
+            profile.options[SoftShadows.OptionKey]=value;S.Lib.SaveProfile(profile);S.Reload();
+        }
+        // Why the headset showed nothing, in words, with what to do. null = nothing to say.
+        internal static string HeadsetText(SessionRecord r){
+            string problem=r.headset_problem;
+            // After a good image, an ended connection was already said on the monitor, and it is how a headset is switched off.
+            if(problem==null||problem==HeadsetReport.Lost||r.headset_started&&problem!=HeadsetReport.Device)return null;
+            if(problem==HeadsetReport.Black){
+                string missing=HeadsetReport.Missing(r.headset_detail);
+                problem=missing=="eye_distance"?"black.eyes":missing=="session"||missing=="should_render"||missing=="focus"||missing=="views"?"black.idle":"black.pose";
+            }
+            string detail=r.headset_detail??"";
+            return L.F("vr."+problem,r.runtime_name??L.S("vr.runtime"))+"\n\n"+L.F("vr.report",detail.Length>90?detail.Substring(0,90)+"…":detail);
         }
         void Play(string profileId,PlayOptions options){
             if(S.Busy)return;
@@ -482,6 +559,7 @@ namespace GtavxrSuite {
                                 ()=>Play(profileId,optional.Retry),false);
                         return;
                     }
+                    if(OfferSetAside(t.Exception.GetBaseException(),()=>Play(profileId,options)))return;
                     // A test flight that could not start still put the game back: show that too.
                     var last=S.Session.Last();
                     if(last!=null&&last.test&&last.profile==profileId&&last.phase=="CLOSED"){Info(L.S("err.title"),Explain(t.Exception.GetBaseException())+"\n\n"+L.S("fl.back"));return;}
@@ -489,7 +567,18 @@ namespace GtavxrSuite {
                 }
                 var res=t.Result;
                 if(res.aside_kept!=null&&res.aside_kept.Count>0)Info(L.S("err.title"),L.S("run.kept")+"\n"+String.Join(", ",res.aside_kept)+"\n"+System.IO.Path.Combine(S.Env.DataRoot,"sessions",res.id,"aside"));
+                if(GraphicsCards.CanFix(S.Env,res)){
+                    var names=GraphicsCards.Names(S.Env,res.headset_detail);
+                    Ask(L.S("vr.title"),(names==null?L.S("gpu.found"):L.F("gpu.found.names",names[0],names[1]))+"\n\n"+L.S("gpu.fix"),
+                        L.S("gpu.yes"),()=>{GraphicsCards.Set(S.Env,true);S.Reload();Toast(L.S("gpu.done"));},
+                        L.S("gpu.later"),()=>{if(res.test)FlightResult(res);},false);
+                    return;
+                }
                 if(res.test){FlightResult(res);return;}
+                string headset=HeadsetText(res);
+                if(res.result=="failed"){Info(L.S("fl.failed"),(headset==null?"":headset+"\n\n")+(res.error??"")+"\n\n"+System.IO.Path.Combine(S.Env.DataRoot,"sessions",res.id));return;}
+                if(headset!=null){Info(L.S("vr.title"),headset);return;}
+                if(res.aborted&&res.result=="stopped"){Info(L.S("run.stopped"),L.S(res.story_saved==true?"run.stopped.saved":"run.stopped.unsaved"));return;}
                 var save=S.LatestSave(S.Lib.Profile(profileId));
                 int back=(res.aside==null?0:res.aside.Count)-(res.aside_kept==null?0:res.aside_kept.Count);
                 Toast((save==null?L.S("run.done.none"):L.S("run.done")+": "+save.Short(L.Lang))+(back>0?" · "+L.F("run.aside",back):""));
@@ -546,7 +635,7 @@ namespace GtavxrSuite {
     }
 
     public static class SuiteApp {
-        public const string Version="1.0.5";
+        public const string Version="1.1.0";
         static void EnsureApp(){if(Application.Current==null){var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};app.Resources.MergedDictionaries.Add(Theme.Resources());}}
         public static Window CreateWindow(AppState state,Shell shell){
             var w=new Window{Title="GTAVXR",Width=1280,Height=860,MinWidth=1040,MinHeight=700,Background=Theme.B(Theme.Terminal),Content=shell.Root,
@@ -554,7 +643,7 @@ namespace GtavxrSuite {
             TextOptions.SetTextFormattingMode(w,TextFormattingMode.Display);
             WindowChrome.SetWindowChrome(w,new WindowChrome{CaptionHeight=Shell.TitleHeight,ResizeBorderThickness=new Thickness(6),GlassFrameThickness=new Thickness(0),CornerRadius=new CornerRadius(0),UseAeroCaptionButtons=false});
             try{var ico=System.Drawing.Icon.ExtractAssociatedIcon(Program.SelfPath);w.Icon=System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(ico.Handle,Int32Rect.Empty,System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());}catch(Exception){}
-            w.Closing+=(o,e)=>{if(state.Busy){e.Cancel=true;shell.Toast(L.Lang=="en"?"Wait until the game closes and your progress is saved.":"Espera a que se cierre el juego y se guarde tu partida.");}};
+            w.Closing+=(o,e)=>{if(state.Busy){e.Cancel=true;shell.Toast(L.Lang!="es"?"Wait until the game closes and your progress is saved.":"Espera a que se cierre el juego y se guarde tu partida.");}};
             shell.Window=w;
             return w;
         }
@@ -573,7 +662,7 @@ namespace GtavxrSuite {
             EnsureApp();var app=Application.Current;
             bool created;
             using(var single=new System.Threading.Mutex(true,"Local\\GTAVXR_Suite2",out created)){
-            if(!created){MessageBox.Show(L.Lang=="en"?"GTAVXR is already open.":"GTAVXR ya está abierto.","GTAVXR");return 0;}
+            if(!created){MessageBox.Show(L.Lang!="es"?"GTAVXR is already open.":"GTAVXR ya está abierto.","GTAVXR");return 0;}
             Env env;
             try{
                 string path=library==null?ResolveDataLocation():SafeFs.Root(library);
@@ -582,8 +671,14 @@ namespace GtavxrSuite {
                 if(problem!=null)throw new InvalidDataException(problem);
                 env=Env.Product(path);
                 env.ManagedLocation=library==null;
+                // A linked library remembered by an earlier version becomes its real folder. When it cannot be resolved the
+                // game stays as it was and Play explains it.
+                try{GameFolder.Adopt(env);}
+                catch(InvalidDataException issue){System.Diagnostics.Trace.TraceWarning(issue.Message);}
+                catch(IOException issue){System.Diagnostics.Trace.TraceWarning(issue.Message);}
+                catch(System.ComponentModel.Win32Exception issue){System.Diagnostics.Trace.TraceWarning(issue.Message);}
             }
-            catch(Exception e){L.Lang=System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="es"?"es":"en";MessageBox.Show(Shell.Explain(e),"GTAVXR");return 1;}
+            catch(Exception e){L.Lang=L.SystemLang();MessageBox.Show(Shell.Explain(e),"GTAVXR");return 1;}
 
             var state=new AppState(env);
             var shell=new Shell(state);
@@ -608,13 +703,15 @@ namespace GtavxrSuite {
         }
 
         static string LocateData(DataLocation location,Exception error) {
-                L.Lang=System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="es"?"es":"en";
-                string question=L.Lang=="es"?"¿Quieres localizar una biblioteca existente?":"Do you want to locate an existing Suite library?";
-                if(MessageBox.Show(Shell.Explain(error)+"\n\n"+question,"GTAVXR",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)
-                    return null;
-                using(var picker=new System.Windows.Forms.FolderBrowserDialog{ShowNewFolderButton=false}){
+                L.Lang=L.SystemLang();
+                var choice=MessageBox.Show(Shell.Explain(error)+"\n\n"+L.S("set.data.recover.choice"),"GTAVXR",MessageBoxButton.YesNoCancel);
+                if(choice==MessageBoxResult.Cancel)return null;
+                bool fresh=choice==MessageBoxResult.No;
+                if(fresh&&MessageBox.Show(L.S("set.data.fresh.confirm"),"GTAVXR",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return null;
+                using(var picker=new System.Windows.Forms.FolderBrowserDialog{ShowNewFolderButton=fresh,Description=L.S(fresh?"set.data.pick":"set.data.open")}){
                     if(picker.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return null;
-                    location.SelectExisting(picker.SelectedPath);
+                    if(fresh)location.CreateNew(System.IO.Path.Combine(picker.SelectedPath,"GTAVXR Suite"),Detect.GameCandidates(),Detect.UserData());
+                    else location.SelectExisting(picker.SelectedPath,Detect.GameCandidates());
                     return location.Resolve();
                 }
         }

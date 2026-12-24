@@ -100,16 +100,21 @@ struct Source
         const bool devices = device && device == cdev && device == ddev;
         drop(cdev);
         drop(ddev);
-        // Deliberately finite first capability: 2D, single sample, typed DSV,
-        // no readonly DSV flags. Multisample/arrays/mips are unsupported, not
-        // guessed by a count-only/descriptor-family match.
+        // Matching sample geometry is required for both OM resources. No arrays,
+        // mips or readonly DSV; resolve support is checked for the typed color.
+        const bool msaa = cd.SampleDesc.Count > 1;
+        UINT support = 0;
+        const bool resolveSupported = !msaa || (device && SUCCEEDED(device->CheckFormatSupport(rv.Format, &support)) &&
+                                      (support & D3D11_FORMAT_SUPPORT_MULTISAMPLE_RESOLVE));
         const bool finite =
             devices && cd.Width == dd.Width && cd.Height == dd.Height &&
-            gx_hud_mirror::budget(cd.Width, cd.Height, 1) && cd.ArraySize == 1 && dd.ArraySize == 1 &&
-            cd.MipLevels == 1 && dd.MipLevels == 1 && cd.SampleDesc.Count == 1 && dd.SampleDesc.Count == 1 &&
-            cd.SampleDesc.Quality == 0 && dd.SampleDesc.Quality == 0 &&
-            rv.ViewDimension == D3D11_RTV_DIMENSION_TEXTURE2D && rv.Texture2D.MipSlice == 0 &&
-            dv.ViewDimension == D3D11_DSV_DIMENSION_TEXTURE2D && dv.Texture2D.MipSlice == 0 && !dv.Flags &&
+            gx_hud_mirror::budget(cd.Width, cd.Height, 1, cd.SampleDesc.Count) && cd.ArraySize == 1 && dd.ArraySize == 1 &&
+            cd.MipLevels == 1 && dd.MipLevels == 1 && cd.SampleDesc.Count == dd.SampleDesc.Count &&
+            cd.SampleDesc.Quality == dd.SampleDesc.Quality && (msaa || cd.SampleDesc.Quality == 0) && resolveSupported &&
+            (msaa ? rv.ViewDimension == D3D11_RTV_DIMENSION_TEXTURE2DMS :
+                    rv.ViewDimension == D3D11_RTV_DIMENSION_TEXTURE2D && rv.Texture2D.MipSlice == 0) &&
+            (msaa ? dv.ViewDimension == D3D11_DSV_DIMENSION_TEXTURE2DMS :
+                    dv.ViewDimension == D3D11_DSV_DIMENSION_TEXTURE2D && dv.Texture2D.MipSlice == 0) && !dv.Flags &&
             colorFamily(cd.Format, rv.Format) && depthFamily(dd.Format, dv.Format);
         if (!finite)
         {
@@ -125,13 +130,13 @@ struct Source
 };
 struct Surface
 {
-    ID3D11Texture2D *color, *depth;
+    ID3D11Texture2D *color, *depth, *resolved;
     ID3D11RenderTargetView* rtv;
     ID3D11DepthStencilView* dsv;
     D3D11_TEXTURE2D_DESC cd, dd;
     D3D11_RENDER_TARGET_VIEW_DESC rv;
     D3D11_DEPTH_STENCIL_VIEW_DESC dv;
-    Surface() : color(0), depth(0), rtv(0), dsv(0)
+    Surface() : color(0), depth(0), resolved(0), rtv(0), dsv(0)
     {
         memset(&cd, 0, sizeof(cd));
         memset(&dd, 0, sizeof(dd));
@@ -148,10 +153,11 @@ struct Surface
         drop(dsv);
         drop(color);
         drop(depth);
+        drop(resolved);
     }
     bool matches(const Source& s) const
     {
-        if (!color || !depth || !rtv || !dsv)
+        if (!color || !depth || !rtv || !dsv || (cd.SampleDesc.Count > 1 && !resolved))
             return false;
         ID3D11Device *cdev = 0, *ddev = 0;
         color->GetDevice(&cdev);
@@ -160,11 +166,12 @@ struct Surface
         drop(cdev);
         drop(ddev);
         return sameDevice && cd.Width == s.cd.Width && cd.Height == s.cd.Height && cd.Format == s.cd.Format &&
+               cd.SampleDesc.Count == s.cd.SampleDesc.Count && cd.SampleDesc.Quality == s.cd.SampleDesc.Quality &&
                dd.Format == s.dd.Format && !memcmp(&rv, &s.rv, sizeof(rv)) && !memcmp(&dv, &s.dv, sizeof(dv));
     }
-    bool prepare(const Source& s)
+    bool prepare(const Source& s, ID3D11Texture2D* sharedDepth = 0)
     {
-        if (matches(s))
+        if (matches(s) && (!sharedDepth || depth == sharedDepth))
             return color != s.color && depth != s.depth && color != s.depth && depth != s.color;
         // Caller has proved quiescent/unbound before recreating this OWN slot.
         close();
@@ -177,13 +184,31 @@ struct Surface
         cd.MiscFlags = dd.MiscFlags = 0;
         cd.BindFlags = D3D11_BIND_RENDER_TARGET;
         dd.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+        if (sharedDepth)
+        {
+            D3D11_TEXTURE2D_DESC shared = {};
+            sharedDepth->GetDesc(&shared);
+            ID3D11Device* dev = 0; sharedDepth->GetDevice(&dev);
+            const bool compatible = dev == s.device && !memcmp(&shared, &dd, sizeof(dd)) &&
+                                    sharedDepth != s.depth && sharedDepth != s.color;
+            drop(dev);
+            if (!compatible) return false;
+            depth = sharedDepth; depth->AddRef();
+        }
         if (!s.device || FAILED(s.device->CreateTexture2D(&cd, 0, &color)) || !color ||
-            FAILED(s.device->CreateTexture2D(&dd, 0, &depth)) || !depth ||
+            (!depth && FAILED(s.device->CreateTexture2D(&dd, 0, &depth))) || !depth ||
             FAILED(s.device->CreateRenderTargetView(color, &rv, &rtv)) || !rtv ||
             FAILED(s.device->CreateDepthStencilView(depth, &dv, &dsv)) || !dsv)
         {
             close();
             return false;
+        }
+        if (cd.SampleDesc.Count > 1)
+        {
+            D3D11_TEXTURE2D_DESC rd = cd;
+            rd.SampleDesc.Count = 1; rd.SampleDesc.Quality = 0; rd.BindFlags = 0;
+            if (FAILED(s.device->CreateTexture2D(&rd, 0, &resolved)) || !resolved)
+            { close(); return false; }
         }
         if (color == s.color || depth == s.depth || color == s.depth || depth == s.color)
         {
@@ -191,6 +216,13 @@ struct Surface
             return false;
         }
         return true;
+    }
+    template<class Context> ID3D11Texture2D* resolve(Context* ctx) const
+    {
+        if (!ctx || !color || (cd.SampleDesc.Count > 1 && !resolved)) return 0;
+        if (cd.SampleDesc.Count == 1) return color;
+        ctx->ResolveSubresource(resolved, 0, color, 0, rv.Format);
+        return resolved;
     }
 
   private:
@@ -254,6 +286,8 @@ template <class Context> inline bool outputsUnbound(Context* ctx, const Surface&
 {
     if (!ctx)
         return false;
+    if (!s.color && !s.depth && !s.resolved && !s.rtv && !s.dsv)
+        return true;
     ID3D11RenderTargetView* v[8] = {};
     ID3D11DepthStencilView* d = 0;
     ctx->OMGetRenderTargets(8, v, &d);

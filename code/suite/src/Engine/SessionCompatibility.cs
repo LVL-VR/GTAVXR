@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 
 namespace GtavxrSuite {
     public sealed class PlayOptions {
         public List<string> OmittedMods=new List<string>();
+        public Dictionary<string,string> OmittedReasons=new Dictionary<string,string>();   // mod id -> "name · CODE · detail"
         public string GraphicsFallback;
     }
 
@@ -25,7 +25,8 @@ namespace GtavxrSuite {
 
     public sealed partial class PlaySession {
         List<ModManifest> CompatibleMods(Profile profile,VersionManifest version,PlayOptions options,
-                                         List<string> diagnostics,List<string> omitted) {
+                                         List<string> diagnostics,List<string> omitted,Dictionary<string,string> reasons) {
+            Action<string,string> omit=(id,reason)=>{omitted.Add(id);reasons[id]=reason;diagnostics.Add(reason);};
             var checks=new ModCompatibility(env,RuntimeRoot(version));
             var result=new List<ModManifest>();
             var companions=new List<ModManifest>();
@@ -39,8 +40,7 @@ namespace GtavxrSuite {
                     else issue=CheckMod(companion,version,checks);
                 }
                 if(issue!=null){
-                    omitted.Add(id);
-                    diagnostics.Add((mod==null?id:mod.name)+" · "+issue);
+                    omit(id,(mod==null?id:mod.name)+" · "+issue);
                     continue;
                 }
                 result.Add(mod);
@@ -55,12 +55,10 @@ namespace GtavxrSuite {
                 foreach(string id in plan.Skipped){
                     var mod=result.Single(item=>item.id==id);
                     result.Remove(mod);
-                    omitted.Add(id);
-                    diagnostics.Add(mod.name+" · MOD_CONTENT_DEPENDENCY_MISSING");
+                    omit(id,mod.name+" · MOD_CONTENT_DEPENDENCY_MISSING");
                     foreach(var owner in result.Where(item=>item.companion==id).ToList()){
                         result.Remove(owner);
-                        omitted.Add(owner.id);
-                        diagnostics.Add(owner.name+" · MOD_COMPANION_MISSING · "+mod.name);
+                        omit(owner.id,owner.name+" · MOD_COMPANION_MISSING · "+mod.name);
                     }
                 }
             }
@@ -71,8 +69,7 @@ namespace GtavxrSuite {
                 var collision=files.FirstOrDefault(file=>occupied.ContainsKey(file.path));
                 if(collision!=null){
                     result.Remove(mod);
-                    omitted.Add(mod.id);
-                    diagnostics.Add(mod.name+" · MOD_FILE_COLLISION · "+collision.path+" · "+occupied[collision.path]);
+                    omit(mod.id,mod.name+" · MOD_FILE_COLLISION · "+collision.path+" · "+occupied[collision.path]);
                     continue;
                 }
                 foreach(var file in files) occupied.Add(file.path,mod.name);
@@ -135,8 +132,8 @@ namespace GtavxrSuite {
             if(graphics.Fallback!=null){
                 string ini=File.Exists(record.vr_settings)?File.ReadAllText(record.vr_settings):"";
                 string original=SafeFs.Under(SessionDir(record.id),"before-graphics-fallback.ini");
-                File.WriteAllText(original,ini,new UTF8Encoding(false));
-                File.WriteAllText(record.vr_settings,Graphics.Write(ini,graphics.Choice),new UTF8Encoding(false));
+                SafeFs.WriteText(original,ini);
+                SafeFs.WriteText(record.vr_settings,Graphics.Write(ini,graphics.Choice));
             }
             Save(record);
         }

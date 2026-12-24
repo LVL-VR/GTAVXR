@@ -15,7 +15,7 @@ bool set_menu_panel(){
 void destroy_scope_panel(){
     demand(!scopePanelEye.acquired,"XR_SCOPE_PANEL_ACQUIRED");
     scopePanelEye.images.clear();
-    if(scopePanelEye.swap){check(api.DestroySwapchain(scopePanelEye.swap),"DestroyScopePanelSwapchain");scopePanelEye.swap={};}
+    if(scopePanelEye.swap){retire(api.DestroySwapchain(scopePanelEye.swap),"DestroyScopePanelSwapchain");scopePanelEye.swap={};}
     scopePanelWidth=scopePanelHeight=0;scopePanel.reset();
 }
 void ensure_scope_panel(uint32_t w,uint32_t h){
@@ -26,10 +26,10 @@ void ensure_scope_panel(uint32_t w,uint32_t h){
     destroy_scope_panel();scopePanel=requested;
     XrSwapchainCreateInfo sw{XR_TYPE_SWAPCHAIN_CREATE_INFO};sw.usageFlags=XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT|XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT;
     sw.format=selected_format;sw.sampleCount=1;sw.width=w;sw.height=h;sw.faceCount=sw.arraySize=sw.mipCount=1;
-    check(api.CreateSwapchain(session,&sw,&scopePanelEye.swap),"CreateScopePanelSwapchain");
-    uint32_t n=0;check(api.EnumerateSwapchainImages(scopePanelEye.swap,0,&n,nullptr),"ScopePanelImageCount");demand(n&&n<=16,"XR_SCOPE_PANEL_IMAGE_COUNT");
+    check(createSwap115(scopePanelEye,sw),"CreateScopePanelSwapchain");
+    uint32_t n=0;check(frameResult116(api.EnumerateSwapchainImages(scopePanelEye.swap,0,&n,nullptr)),"ScopePanelImageCount");demand(n&&n<=16,"XR_SCOPE_PANEL_IMAGE_COUNT");
     scopePanelEye.images.assign(n,{XR_TYPE_SWAPCHAIN_IMAGE_D3D11_KHR});
-    check(api.EnumerateSwapchainImages(scopePanelEye.swap,n,&n,reinterpret_cast<XrSwapchainImageBaseHeader*>(scopePanelEye.images.data())),"ScopePanelImages");
+    check(frameResult116(api.EnumerateSwapchainImages(scopePanelEye.swap,n,&n,reinterpret_cast<XrSwapchainImageBaseHeader*>(scopePanelEye.images.data()))),"ScopePanelImages");
     scopePanelWidth=w;scopePanelHeight=h;log("SCOPE_PANEL_SWAPCHAIN width="+std::to_string(w)+" height="+std::to_string(h));
 }
 void scope_panel_layer(XrCompositionLayerQuad& q){

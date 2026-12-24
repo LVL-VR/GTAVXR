@@ -63,7 +63,7 @@ void grow_ui_panel(UiPanel& storage,uint32_t w,uint32_t h,uint32_t floorW,uint32
 }
 
 bool publish_ui_panel(XrSwapchainSubImage& image,UiPanel& storage,const UiPixels& source,
-                      uint32_t floorWidth,uint32_t floorHeight,const char* label){
+                      uint32_t floorWidth,uint32_t floorHeight,const char* label,float shade=0.f){
     const auto& crop=source.item;
     const uint32_t maxWidth=(std::min)(uiMaxWidth,3840u);
     const uint32_t maxHeight=(std::min)(uiMaxHeight,2160u);
@@ -83,7 +83,7 @@ bool publish_ui_panel(XrSwapchainSubImage& image,UiPanel& storage,const UiPixels
     const bool scaled=width!=crop.width||height!=crop.height;
     const bool padded=width!=storage.width||height!=storage.height;
     ComPtr<ID3D11ShaderResourceView> readable;
-    if(scaled){
+    if(scaled||shade>0.f){
         swapBlit.init(device.Get());
         readable=swapBlit.readable(context.Get(),source.texture.Get());
     }
@@ -105,12 +105,15 @@ bool publish_ui_panel(XrSwapchainSubImage& image,UiPanel& storage,const UiPixels
             const float zero[4]={0,0,0,0};
             context->ClearRenderTargetView(clear.Get(),zero);
         }
-        if(scaled)
+        if(scaled||shade>0.f)
             swapBlit.draw(context.Get(),target,0,0,width,height,readable.Get(),
-                          0,0,crop.width,crop.height,crop.width,crop.height,false);
+                          0,0,crop.width,crop.height,crop.width,crop.height,false,shade);
         else
             swap_copy(target,source.texture.Get(),0,0,nullptr,padded);
     });
+#ifdef GX_SESSION_CAPTURE110
+    if(snapFrame110 && &storage==&subtitleUiPanel)copySnap110(2,target);
+#endif
     release_ui_eye(storage.eye);
     image={storage.eye.swap,{{0,0},{int32_t(width),int32_t(height)}},0};
     return true;

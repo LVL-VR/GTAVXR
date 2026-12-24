@@ -15,6 +15,13 @@ namespace GtavxrSuite {
         public string version {get;set;}
         public List<string> mods {get;set;}
         public List<string> omitted_mods {get;set;}
+        public Dictionary<string,string> omitted_reasons {get;set;}  // mod id -> "name · CODE · detail", as shown before playing
+        public List<string> content_skipped {get;set;}  // files of content mods GTAVXR cannot apply: "file · CODE"
+        public bool? story_saved {get;set;}             // a story save was written while this session played
+        public string headset_problem {get;set;}        // HeadsetReport: why VR did not start, stopped or showed nothing
+        public string headset_detail {get;set;}
+        public bool headset_started {get;set;}          // the last VR session of this game did show an image
+        public bool nvidia_shadows_replaced {get;set;}  // SoftShadows: this session's settings.xml only
         public bool isolated_mod_state {get;set;}
         public string phase {get;set;}          // see PlaySession.Phases
         public string native_session {get;set;}
@@ -69,7 +76,7 @@ namespace GtavxrSuite {
         public List<string> asi_claimed {get;set;}        // what the capture took for the profile (taken out of the game folder)
         public List<string> asi_kept {get;set;}           // a player's file that could not go back (a new file took the name): in the session
         public bool asi_done {get;set;}
-        public string result {get;set;}         // played | cancelled | failed
+        public string result {get;set;}         // played | stopped (closed by the player) | cancelled | failed
         public string error {get;set;}
         // Test flight (test profiles): what GTAVXR looked like in the game before, and what the way back found.
         public bool test {get;set;}
@@ -160,6 +167,16 @@ namespace GtavxrSuite {
             }
             return best;
         }
+        internal SessionRecord LastFor(string profileId){
+            SessionRecord best=null;
+            foreach(string d in Directory.GetDirectories(env.Dir("sessions"))){
+                string f=SafeFs.Under(d,"session.json");if(!File.Exists(f))continue;
+                SessionRecord r;
+                try{r=Json.Read<SessionRecord>(f);}catch(InvalidDataException){continue;}catch(ArgumentException){continue;}catch(InvalidOperationException){continue;}
+                if(r!=null&&r.profile==profileId&&(best==null||String.CompareOrdinal(r.started_utc,best.started_utc)>0))best=r;
+            }
+            return best;
+        }
         // The game process this Suite started and still waits for (pid, creation time, executable), else null.
         public ChildIdentity RunningGame(){lock(gate){return current==null?null:current.game;}}
         public bool GameRunning(){
@@ -231,11 +248,12 @@ namespace GtavxrSuite {
             if(v.embedded_release)RequireInstalledEmbedded(v);
             var diagnostics=new List<string>();
             var omitted=new List<string>(options.OmittedMods);
-            var inputs=compatibility?CompatibleMods(p,v,options,diagnostics,omitted):ActiveMods(p,v);
+            var reasons=new Dictionary<string,string>(options.OmittedReasons);
+            var inputs=compatibility?CompatibleMods(p,v,options,diagnostics,omitted,reasons):ActiveMods(p,v);
             var graphics=compatibility?CheckGraphics(p,v,options):null;
             if(graphics!=null&&graphics.Problem!=null) diagnostics.Add(graphics.Problem);
             if(diagnostics.Count!=0)
-                throw new OptionalComponentException(diagnostics,new PlayOptions { OmittedMods=omitted,
+                throw new OptionalComponentException(diagnostics,new PlayOptions { OmittedMods=omitted, OmittedReasons=reasons,
                     GraphicsFallback=graphics==null?null:graphics.Fallback });
             var retailUser=UserTree.Snapshot(retail,compatibility);
             SafeFs.Budget(env.DataRoot,retailUser.Sum(f=>f.bytes));
@@ -247,7 +265,7 @@ namespace GtavxrSuite {
                 story_user_only=compatibility,retail_user=retailUser,retail_user_dir=retail,retail_user_identity=retailIdentity,
                 game_dir=SafeFs.Root(env.GameDir),game_dir_identity=gameIdentity,
                 session_mode=v.launch.session_mode,settings_mode=v.launch.settings_mode,runtime_manifest=xr.manifest,runtime_name=xr.name,
-                omitted_mods=omitted.Count==0?null:omitted,isolated_mod_state=omitted.Any(id=>{var mod=lib.Mod(id);return mod==null||mod.kind=="script";})};
+                omitted_mods=omitted.Count==0?null:omitted,omitted_reasons=reasons.Count==0?null:reasons,content_skipped=ContentSources.Unsupported(env,mods),isolated_mod_state=omitted.Any(id=>{var mod=lib.Mod(id);return mod==null||mod.kind=="script";})};
             Directory.CreateDirectory(SessionDir(r.id));Save(r);
             if(p.test){
                 // Test flight: write down the game folder first; the session only says "test" once that list exists.
@@ -305,7 +323,7 @@ namespace GtavxrSuite {
                 PutBack(r);
                 Advance(r,"RESTORED");
                 if(r.test){Step(progress,"revert",0,0);Revert(r);Advance(r,"REVERTED");}
-                r.result="played";r.ended_utc=DateTime.UtcNow.ToString("o");
+                SessionOutcome.Apply(r,SessionDir(r.id));HeadsetReport.Read(r,SessionDir(r.id));r.ended_utc=DateTime.UtcNow.ToString("o");
                 if(lease!=null){lease.Dispose();lease=null;}
                 CloseRecord(r);
                 return r;
@@ -405,6 +423,8 @@ namespace GtavxrSuite {
                     list.Add(new ComponentRef{kind=kind,path=fi.FullName,version=ver,bytes=fi.Length,sha256=fi.Length<=512L*1024*1024?SafeFs.Hash(path):null,note=note});
                 }catch(Exception e){list.Add(new ComponentRef{kind=kind,path=path,note="unreadable: "+e.GetType().Name});}
             };
+            var version=lib.Version(r.version);
+            if(version!=null)add("gtavxr_bridge",Path.Combine(RuntimeDir(version),"gtavxr_native_openxr.dll"),r.version);
             add("openxr_manifest",r.runtime_manifest,r.runtime_name);
             var xr=XrRuntimes.Inspect(r.runtime_manifest,null);if(xr.library!=null)add("openxr_runtime",xr.library,r.runtime_name);
             if(r.dlss_dir!=null){add("dlss_sr",Path.Combine(r.dlss_dir,Dlss.SrModel),null);string nr=Path.Combine(r.dlss_dir,Dlss.NrModel);if(File.Exists(nr))add("dlss_nr",nr,null);}
@@ -445,13 +465,17 @@ namespace GtavxrSuite {
                     Json.New(SafeFs.Under(SessionDir(r.id),"shader-quality.json"),
                         new { requested=0, applied=1, reason="LOW_QUALITY_SHADER_SET_UNAVAILABLE" });
                 }
-                File.WriteAllText(settings,xml,new UTF8Encoding(false));
+                if(p.Option(SoftShadows.OptionKey,null)==SoftShadows.Soft&&SoftShadows.Value(xml)==SoftShadows.Nvidia){
+                    xml=SoftShadows.Replace(xml,SoftShadows.Nvidia,SoftShadows.Softest);
+                    r.nvidia_shadows_replaced=true;Save(r);
+                }
+                SafeFs.WriteText(settings,xml);
             }
             // VR settings of this profile: versions 125-167 read one fixed file on this PC; a suite-mode version reads this
             // session's copy (GTAVXR_VR_SETTINGS), so nothing outside the Suite's own folder is written.
             string vr=r.settings_mode=="suite"?r.vr_settings:env.LegacySettingsPath;Directory.CreateDirectory(Path.GetDirectoryName(vr));
             string mine=lib.VrSettingsFile(p.id);
-            if(p.has_vr_settings&&File.Exists(mine))File.Copy(mine,vr,true);
+            if(p.has_vr_settings&&File.Exists(mine))SafeFs.CopyOver(mine,vr);
             else if(v.vr_settings_seed!=null)blobs.Materialize(v.vr_settings_seed,vr);
             else if(File.Exists(vr))File.Delete(vr);
         }
@@ -478,7 +502,7 @@ namespace GtavxrSuite {
             var who=Content.ContentCatalog.NeedsOnlineMaps(scripts);if(who.Count==0)return;
             string vr=r.settings_mode=="suite"?r.vr_settings:env.LegacySettingsPath;
             string text=File.Exists(vr)?File.ReadAllText(vr):"";
-            if(VrIni.Get(text,"mods_mp_maps166")!="1")File.WriteAllText(vr,VrIni.Set(text,"mods_mp_maps166","1"),new UTF8Encoding(false));
+            if(VrIni.Get(text,"mods_mp_maps166")!="1")SafeFs.WriteText(vr,VrIni.Set(text,"mods_mp_maps166","1"));
             r.online_maps_for=who;Save(r);
         }
 
@@ -492,7 +516,7 @@ namespace GtavxrSuite {
             foreach(string a in v.launch.args)args.Add(a=="{LOGFILE}"?Path.Combine(native,"native-runtime.log"):a);
             foreach(var m in mods)if(m.args!=null)foreach(string a in m.args)if(!args.Contains(a))args.Add(a);
             if(r.script_host&&!args.Contains(v.script_host_arg))args.Add(v.script_host_arg);
-            if(mods.Any(m=>m.kind=="content-native")&&!args.Contains(ContentSources.HeapArg))args.Add(ContentSources.HeapArg);
+            if(mods.Any(m=>m.kind=="content-native"&&m.family!="content-config")&&!args.Contains(ContentSources.HeapArg))args.Add(ContentSources.HeapArg);
             if(v.embedded_release&&EmbeddedRelease.HasSessionFixes(v.id)&&!File.Exists(SafeFs.Under(SessionUserDir(r),"settings.xml"))){
                 // First launch can select a Low hardware preset before it has a settings.xml.
                 args.Add("-shaderQuality");
@@ -503,6 +527,7 @@ namespace GtavxrSuite {
             if(v.embedded_release&&EmbeddedRelease.HasSessionFixes(v.id)) RecordDisplaySettings(r,"before");
             var psi=new ProcessStartInfo(exe,ProcessText.Join(args)){UseShellExecute=false,WorkingDirectory=game,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
             var envv=psi.EnvironmentVariables;
+            envv.Remove("GTAVXR_HYBRID107_SHADERS");
             foreach(string k in new[]{"GX_DEV_ROOT","SIMXR_DATA_DIR","GTAVXR_DIAGNOSTIC","GTAVXR_SCRIPTS_PATH","GTAVXR_LOADER_PATH","GTAVXR_VR_SETTINGS","GTAVXR_SESSIONS_ROOT","GTAVXR_DLSS_DIR","GTAVXR_STEAMVR_BOOTSTRAP"})
                 if(envv.ContainsKey(k))envv.Remove(k);
             envv["XR_RUNTIME_JSON"]=r.runtime_manifest??env.OpenXrManifest;envv["GTAVXR_USER_PLAY"]="1";envv["GTAVXR_SESSION_DIR"]=native;
@@ -563,7 +588,7 @@ namespace GtavxrSuite {
                     try{string cdir=SafeFs.Under(SessionDir(r.id),"collector");Directory.CreateDirectory(cdir);collector=new NativeFaultCompanion(monitor,cdir);collector.AfterStart(child,exe);r.collector=true;Save(r);}catch(Exception){collector=null;}
                 }
                 // Rockstar launcher handshake: with in-<pid> present GTA writes out-<pid> right before its final ExitProcess(0),
-                // after the network shutdown and every unfinished save (game/core/app.cpp:1709-1729, the only WriteExitFile call).
+                // after the network shutdown and every unfinished save.
                 try{
                     Directory.CreateDirectory(env.ExitMarkerDir);
                     marker=Path.Combine(env.ExitMarkerDir,"in-"+child.Id);exitFile=Path.Combine(env.ExitMarkerDir,"out-"+child.Id);
@@ -648,7 +673,7 @@ namespace GtavxrSuite {
             }catch(Exception){return null;}
         }
 
-        // The source build can leave exactly one thread of the same process after its window closes.
+        // The game can leave exactly one thread of the same process after its window closes.
         // Only that exact process (same pid, start time and image, one thread) is ended.
         private void CloseResidual(SessionRecord r,string exe){
             Process p;
@@ -670,6 +695,7 @@ namespace GtavxrSuite {
             if(r.script_host)CaptureScripts(r,p);
             if(r.asi_staged)CaptureAsi(r,p);
             string source=SessionUserDir(r);
+            if(r.nvidia_shadows_replaced)SoftShadows.Restore(source);
             var now=UserTree.Snapshot(source,r.story_user_only);
             if(p==null){
                 string recovered=SafeFs.Under(SessionDir(r.id),"recovered-profile");
@@ -689,6 +715,11 @@ namespace GtavxrSuite {
             // Written once and atomically, so a Capture repeated by Recover never copies half-updated files.
             if(lib.ReadCopy(p.id,"history/"+r.id)==null)lib.KeepCopy(p,"history/"+r.id,r.id,r.story_user_only);
             p=lib.Profile(p.id);
+            if(!r.story_saved.HasValue){
+                // Content, not date: the game also rewrites a slot with the same bytes. Kept when Recover repeats the capture.
+                var before=new HashSet<string>((p.user??new List<SaveFileRef>()).Concat(r.story_staged??new List<SaveFileRef>()).Select(f=>f.sha256),StringComparer.OrdinalIgnoreCase);
+                r.story_saved=now.Any(f=>StoryStart.Slot(f.relative)&&!before.Contains(f.sha256));Save(r);
+            }
             if(r.story_start!=null){
                 string history=SafeFs.Under(lib.CopyDir(p.id,"history/"+r.id),"user");
                 now=StoryStart.Capture(source,user,history,p,r,now);
@@ -701,8 +732,8 @@ namespace GtavxrSuite {
             if(vrNow!=null&&File.Exists(vrNow)){
                 string vrTarget=lib.VrSettingsFile(p.id);
                 if(File.Exists(SafeFs.Under(SessionDir(r.id),"before-graphics-fallback.ini")))
-                    File.WriteAllText(vrTarget,RestoreGraphicsChoice(r,File.ReadAllText(vrNow)),new UTF8Encoding(false));
-                else File.Copy(vrNow,vrTarget,true);
+                    SafeFs.WriteText(vrTarget,RestoreGraphicsChoice(r,File.ReadAllText(vrNow)));
+                else SafeFs.CopyOver(vrNow,vrTarget);
                 p.has_vr_settings=true;
             }
             p.last_played_utc=DateTime.UtcNow.ToString("o");
@@ -765,7 +796,7 @@ namespace GtavxrSuite {
             if(r.retail_user!=null){UserTree.Verify(backup,r.retail_user);UserTree.Mirror(backup,r.retail_user,SessionUserDir(r),r.story_user_only);}
             if(r.settings_mode=="suite")return;   // the session's own copy: nothing outside the Suite to put back
             string vrBackup=SafeFs.Under(SessionDir(r.id),"vr-settings-before.ini");
-            if(r.vr_settings_was_present){if(File.Exists(vrBackup))File.Copy(vrBackup,env.LegacySettingsPath,true);}
+            if(r.vr_settings_was_present){if(File.Exists(vrBackup))SafeFs.CopyOver(vrBackup,env.LegacySettingsPath);}
             else if(File.Exists(env.LegacySettingsPath))File.Delete(env.LegacySettingsPath);
         }
 
@@ -833,7 +864,7 @@ namespace GtavxrSuite {
                 placed.Add(f);
             }
             r.scripts_placed=placed;r.scripts_aside="scripts.gtavxr-"+r.id;r.scripts_retail_present=Directory.Exists(live);Save(r);
-            if(r.scripts_retail_present)Directory.Move(live,SafeFs.Under(game,r.scripts_aside));
+            if(r.scripts_retail_present)DirectoryCommit.Move(live,SafeFs.Under(game,r.scripts_aside));
             r.scripts_staged=true;Save(r);
             Directory.CreateDirectory(live);
             string mine=lib.ScriptsDir(p.id);
@@ -927,7 +958,7 @@ namespace GtavxrSuite {
                 string d=SafeFs.Under(tmp,rel);Directory.CreateDirectory(Path.GetDirectoryName(d));File.Copy(src,d);File.SetAttributes(d,FileAttributes.Normal);
             }
             if(Directory.Exists(dest))Directory.Delete(dest,true);
-            Directory.Move(tmp,dest);
+            DirectoryCommit.Move(tmp,dest);
             r.asi_claimed=claimed;Save(r);
         }
         // The game-folder files that are the .asi mods' this session: what it placed, and what appeared since in the folders it placed
@@ -985,7 +1016,7 @@ namespace GtavxrSuite {
                 string d=SafeFs.Under(tmp,rel);Directory.CreateDirectory(Path.GetDirectoryName(d));File.Copy(f,d);File.SetAttributes(d,FileAttributes.Normal);
             }
             if(Directory.Exists(dest))Directory.Delete(dest,true);
-            Directory.Move(tmp,dest);
+            DirectoryCommit.Move(tmp,dest);
         }
         static bool KnownModData(string relative,HashSet<string> paths){
             return paths.Contains(relative)&&!new[]{".dll",".asi",".exe",".cs",".vb"}.Contains(Path.GetExtension(relative),StringComparer.OrdinalIgnoreCase);
@@ -1000,7 +1031,7 @@ namespace GtavxrSuite {
                 foreach(string f in Directory.GetFiles(live,"*",SearchOption.AllDirectories))File.SetAttributes(f,FileAttributes.Normal);
                 Directory.Delete(live,true);
             }
-            if(Directory.Exists(aside))Directory.Move(aside,live);
+            if(Directory.Exists(aside))DirectoryCommit.Move(aside,live);
             r.scripts_done=true;Save(r);
         }
 
@@ -1042,7 +1073,7 @@ namespace GtavxrSuite {
                         if(Rank(r.phase)<Rank("CAPTURED")){Capture(r,lib.Profile(r.profile));Advance(r,"CAPTURED");}
                         if(Rank(r.phase)<Rank("RESTORED")){RestoreRetail(r);if(r.swapped)SwapOut(r);PutBack(r);Advance(r,"RESTORED");}
                         if(r.test&&Rank(r.phase)<Rank("REVERTED")){Revert(r);Advance(r,"REVERTED");}
-                        r.result=r.result??"played";
+                        r.result=r.result??"played";HeadsetReport.Read(r,SessionDir(r.id));
                     }
                     if(r.lease&&env.DevHost)PlayLease.ReleaseOwn(env.DevRepo,r.id);
                     r.ended_utc=r.ended_utc??DateTime.UtcNow.ToString("o");

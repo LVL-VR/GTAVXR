@@ -52,11 +52,12 @@ inline Presentation present(const Transport&menu,const ThemeStyle&style,unsigned
  const unsigned visible=p.total<VisibleRows?p.total:VisibleRows;
  const bool gradient=(style.flags&Gradient)!=0;
  box(p,.16f,.1175f,.20f,.083f,style.colour[ThemeHeader],gradient?"Gradient_Nav":NULL);
- const Colour&title=style.colour[ThemeTitle];float titleScale=.75f,titleOffset=0;
+ const Colour&title=style.colour[ThemeTitle];float titleScale=.65f,titleOffset=0;
  if(menu.title.size()>=15&&menu.title.size()<19){titleScale=.62f;titleOffset=.006f;}
  else if(menu.title.size()>=19&&menu.title.size()<23){titleScale=.51f;titleOffset=.011f;}
  else if(menu.title.size()>=23){titleScale=.40f;titleOffset=.015f;}
- label(p,menu.title,.16f,.10f+titleOffset,titleScale,style.font[0],title,true,title.r>240&&title.g>240&&title.b>240);
+ label(p,menu.title,.167f,.10f+titleOffset,titleScale,style.font[0],title,true,title.r>240&&title.g>240&&title.b>240);
+ label(p,"<",.074f,.099f,.52f,0,title,true);
  box(p,.16f,(visible*.035f)*.5f+.159f,.20f,visible*.035f,style.colour[ThemeBackground],
      gradient&&style.colour[ThemeBackground].r<20&&style.colour[ThemeBackground].g<20&&style.colour[ThemeBackground].b<20?"Gradient_Bgd":NULL);
  for(unsigned i=0;i<visible;++i){const unsigned index=p.offset+i;const Row&r=menu.rows[index];const bool chosen=index==selected;
@@ -86,8 +87,8 @@ inline Presentation present(const Transport&menu,const ThemeStyle&style,unsigned
  box(p,.16f,footerY,.20f,.0345f,style.colour[ThemeHeader],gradient?"Gradient_Nav":NULL);
  if(style.flags&Separator){const Colour white={255,255,255,255};box(p,.16f,visible*.035f+.1589f,.20f,.0011f,white);}
  char count[48];sprintf_s(count,"%u / %u",selected+1,p.total);
- Primitive&counter=label(p,count,.254f,footerY-.0124f,.26f,0,style.colour[ThemeCounter]);counter.width=.18f;counter.rightAligned=true;
- if(p.total>VisibleRows){Primitive&arrows=box(p,.16f,(VisibleRows+1)*.035f+.1413f,.014f,.02f,style.colour[ThemeCounter]);arrows.kind=SpritePrimitive;arrows.dict="CommonMenu";arrows.texture="shop_arrows_upANDdown";}
+ Primitive&counter=label(p,count,.189f,footerY-.0124f,.26f,0,style.colour[ThemeCounter]);counter.width=.18f;counter.rightAligned=true;
+ 
  p.cropBottom=footerY+.02f;
  if(!menu.rows[selected].help.empty()){
   // Source Menu::draw_description: Arial,scale.3,outline,padding.006. Native

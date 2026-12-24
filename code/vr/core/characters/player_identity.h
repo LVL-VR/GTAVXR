@@ -31,10 +31,10 @@ struct Snapshot
     unsigned modelHash, bones, layoutSignature, activation, vehicleHash, handMask;
     int seat;
     Phase phase;
-    bool human;
+    bool human, headTracked;
     Snapshot()
         : actor(0), model(0), skeleton(0), layout(0), vehicle(0), modelHash(0), bones(0), layoutSignature(0),
-          activation(0), vehicleHash(0), handMask(0), seat(-1), phase(OFFLINE), human(false)
+          activation(0), vehicleHash(0), handMask(0), seat(-1), phase(OFFLINE), human(false), headTracked(false)
     {
     }
     bool usable() const
@@ -60,11 +60,26 @@ inline unsigned differences(const Snapshot& a, const Snapshot& b)
         d |= SEAT;
     return d;
 }
+// Only hand availability changed. Keep spatial calibration, but invalidate all
+// hand/gameplay publications normally. A lost head or native lifecycle change
+// never takes this path, including when both happen in the same update.
+inline bool handAvailabilityOnly(const Snapshot& before, const Snapshot& after)
+{
+    if (!before.headTracked || !after.headTracked || before.handMask == after.handMask)
+        return false;
+    Snapshot a = before, b = after;
+    if (a.phase != (a.handMask ? ACTIVE : TRACKING_LOST) ||
+        b.phase != (b.handMask ? ACTIVE : TRACKING_LOST))
+        return false;
+    a.handMask = b.handMask;
+    a.phase = b.phase;
+    return !differences(a, b) && a.actor && a.model && a.skeleton && a.layout;
+}
 class State
 {
     Snapshot current_;
-    unsigned epoch_;
-    bool ready_;
+    unsigned epoch_, spatialEpoch_;
+    bool ready_, spatialReady_;
     void advance()
     {
         if (++epoch_ == 0)
@@ -72,7 +87,7 @@ class State
     }
 
   public:
-    State() : epoch_(0), ready_(false) {}
+    State() : epoch_(0), spatialEpoch_(0), ready_(false), spatialReady_(false) {}
     const Snapshot& current() const
     {
         return current_;
@@ -85,19 +100,29 @@ class State
     {
         return ready_ && current_.usable();
     }
+    unsigned spatialEpoch() const { return spatialEpoch_; }
+    bool spatialReady() const { return spatialReady_; }
     unsigned observe(const Snapshot& next)
     {
         const unsigned changed = differences(current_, next);
+        if (!spatialEpoch_ || (changed && !handAvailabilityOnly(current_, next)))
+            if (++spatialEpoch_ == 0) ++spatialEpoch_;
         if (changed || !epoch_)
             advance();
         current_ = next;
         ready_ = next.usable();
+        Snapshot spatial = next;
+        if (spatial.headTracked && spatial.phase == TRACKING_LOST && !spatial.handMask)
+            spatial.phase = ACTIVE;
+        spatialReady_ = spatial.headTracked && spatial.usable();
         return changed;
     }
     void invalidate()
     {
         advance();
+        if (++spatialEpoch_ == 0) ++spatialEpoch_;
         ready_ = false;
+        spatialReady_ = false;
     }
     bool matches(const Snapshot& now) const
     {

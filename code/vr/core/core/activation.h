@@ -4,9 +4,9 @@ namespace gx_loco
 {
 // Native vehicle FP uses the cinematic director too. A director name alone is
 // insufficient to classify an activity/cutscene or discard the anatomical seat.
-inline bool scriptedCamera(bool gameplay, bool cinematic, bool seated, bool vehicleFp)
+inline bool scriptedCamera(bool gameplay, bool cinematic, bool seated, bool vehicleFp, bool otherContributor = false)
 {
-    return !gameplay && !(cinematic && seated && vehicleFp);
+    return otherContributor || (!gameplay && !(cinematic && seated && vehicleFp));
 }
 inline bool initialCameraReady(bool directorPresent, bool scripted, bool firstPerson)
 {

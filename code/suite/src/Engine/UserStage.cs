@@ -21,16 +21,30 @@ namespace GtavxrSuite {
 
         public static List<SaveFileRef> Snapshot(string dir){return Snapshot(dir,false);}
 
-        internal static List<SaveFileRef> Snapshot(string dir,bool storyOnly){
-            var list=new List<SaveFileRef>();
+        internal static List<SaveFileRef> Snapshot(string dir,bool storyOnly){return Snapshot(dir,storyOnly,null);}
+
+        internal static Func<string,string> Identity=SafeFs.Hash;   // tests: a file Windows cannot give
+
+        // omitted: for callers that only read this folder. A foreign file OneDrive cannot give is noted there and left out.
+        // A save or a setting never is: every one that cannot be read is named and the operation stops.
+        internal static List<SaveFileRef> Snapshot(string dir,bool storyOnly,List<string> omitted){
+            var list=new List<SaveFileRef>();var missing=new List<string>();Exception reason=null;
             if(!Directory.Exists(dir))return list;
             SafeFs.NoLinks(dir);
             foreach(string f in Files(dir,storyOnly).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase)){
                 string rel=Relative(dir,f);
                 if(storyOnly&&!IsStoryData(rel))continue;
                 SafeFs.NoLinks(f);
-                list.Add(new SaveFileRef{relative=SafeFs.Relative(rel),sha256=SafeFs.Hash(f),bytes=new FileInfo(f).Length});
+                string identity;
+                try{identity=Identity(f);}
+                catch(IOException error){
+                    if(!CloudFiles.Unavailable(error))throw;
+                    if(omitted!=null&&!IsStoryData(rel))omitted.Add(rel);else{missing.Add(f);reason=error;}
+                    continue;
+                }
+                list.Add(new SaveFileRef{relative=SafeFs.Relative(rel),sha256=identity,bytes=new FileInfo(f).Length});
             }
+            if(missing.Count!=0)throw new CloudFileException(missing,reason);
             return list;
         }
         static string Relative(string root,string file){

@@ -32,7 +32,7 @@ public:
   int group=0;
   if(kind==CloneCompanion){
    // The player ALREADY owns a native permanent group. Creating a new group
-   // and making the player its leader asserts in this exact source.
+   // and making the player its leader can trigger an assertion.
    uint64_t playerIndex=0;
    if(!call(source_clone::PLAYER_ID,NULL,0,playerIndex))return false;
    if(!call(source_clone::GET_PLAYER_GROUP,&playerIndex,1,value))return false;group=static_cast<int>(value);
@@ -62,7 +62,7 @@ public:
   if(!call(source_clone::TASK_COMBAT_PED,args,4,value))return false;
   // Use the original initial native combat task, kept alive. Its AI already
   // chooses gun/melee/range behavior. Original redundant sequence calls repeat
-  // AFTER close (asserts in this source), and clearing an open sequence also
+  // AFTER close (can trigger an assertion), and clearing an open sequence also
   // asserts/leaves the global active slot. No sequence/global mutation needed.
   args[0]=actor;args[1]=1;return call(source_clone::SET_PED_KEEP_TASK,args,2,value);
  }

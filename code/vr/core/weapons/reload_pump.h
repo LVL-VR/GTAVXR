@@ -114,7 +114,7 @@ struct Output
 class Machine
 {
     State state_;
-    bool held_, back_, started_, gripDown_, gripNeutral_, triggerDown_, sawReload_;
+    bool held_, back_, started_, gripDown_, gripNeutral_, triggerDown_, sawReload_, waitTriggerRelease_;
     uint64_t weapon_;
     int lastClip_;
     double ownedAt_;
@@ -133,6 +133,7 @@ class Machine
         state_ = READY;
         held_ = back_ = started_ = gripDown_ = gripNeutral_ = sawReload_ = support_ = false;
         triggerDown_ = true;
+        waitTriggerRelease_ = false;
         weapon_ = 0;
         lastClip_ = 0;
         ownedAt_ = 0;
@@ -201,6 +202,12 @@ class Machine
             e = EV_SHOT;
         }
         lastClip_ = i.clip;
+        // A press during a manually blocked cycle cannot become a shot just
+        // because the fore-end closes. Native reload keeps its native policy.
+        if (!i.triggerPull || i.nativeReloading)
+            waitTriggerRelease_ = false;
+        else if (state_ != READY || back_ || (held_ && !(support_ && i.pull < .01)))
+            waitTriggerRelease_ = true;
         const bool triggerEdge = i.triggerPull && !triggerDown_;
         triggerDown_ = i.triggerPull;
         if (i.freeOwned)
@@ -383,7 +390,7 @@ class Machine
         o.state = state_;
         o.held = held_;
         o.event = e;
-        o.blockFire = !canFire && !i.nativeReloading;
+        o.blockFire = (!canFire || waitTriggerRelease_) && !i.nativeReloading;
         // build156: a fore-end held by the supporting hand never claims RELOAD (SUPPORT outranks nothing here: RELOAD would win)
         o.claimFree = (held_ && !support_) || (!i.supportHold && i.nearPump && (state_ != READY || back_)) ||
                       shell_ != SHELL_NONE || (i.atTorso && i.canLoad);

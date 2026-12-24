@@ -17,7 +17,7 @@ uint64_t theatreLastUsed=0;
 void reset_theatre_frame(){
     theatre=TheatreFrame();
     if(theatreLastUsed&&frame-theatreLastUsed>600){
-        theatreScreen.close();
+        theatreScreen.close(&eyeChain);
         theatreAnchor.reset();
         theatreLastUsed=0;
     }
@@ -53,7 +53,7 @@ int compose_theatre(const GxFrame&f,const double*camera,const GxTheatre&r,GxView
             return GX_THEATRE_REFUSED;
         theatreScreen.init(device.Get());
         if(theatreScreen.width()!=width||theatreScreen.height()!=height)
-            theatreScreen.ensure(width,height,DXGI_FORMAT_B8G8R8A8_UNORM);
+            theatreScreen.ensure(width,height,DXGI_FORMAT_B8G8R8A8_UNORM,&eyeChain);
     }catch(const gx_chain::Error&e){theatre_failed(e.stage);health("theatre_arm");return GX_THEATRE_REFUSED;}
     catch(const std::runtime_error&){return GX_THEATRE_REFUSED;} // a camera or pose this frame cannot represent
     health("theatre_arm");
@@ -65,7 +65,7 @@ int compose_theatre(const GxFrame&f,const double*camera,const GxTheatre&r,GxView
 }
 void theatre_present(unsigned e,uint64_t gen,ID3D11Texture2D*source,ID3D11Texture2D*target){
     D3D11_TEXTURE2D_DESC s{};source->GetDesc(&s);
-    theatreScreen.ensure(width,height,s.Format);
+    theatreScreen.ensure(width,height,s.Format,&eyeChain);
     if(eyeChain.active())present_eye(e,gen,source,theatreScreen.image(e)); // NR/SR output at the swapchain size
     else theatreScreen.store(context.Get(),e,source);
     theatreScreen.filter(context.Get(),e);
@@ -87,4 +87,4 @@ void theatre_capture(unsigned e,uint64_t gen,ID3D11Texture2D*source,ID3D11Textur
     eyeChain.invalidate_history();
     health("theatre_capture");
 }
-void close_theatre(){theatreScreen.close();theatreAnchor.reset();theatre=TheatreFrame();theatreRetryFrame=theatreLastUsed=0;theatreFailures=0;theatreLogged=theatrePreviousWorld=false;}
+void close_theatre(){theatreScreen.close(&eyeChain);theatreAnchor.reset();theatre=TheatreFrame();theatreRetryFrame=theatreLastUsed=0;theatreFailures=0;theatreLogged=theatrePreviousWorld=false;}

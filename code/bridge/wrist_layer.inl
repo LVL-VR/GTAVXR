@@ -13,22 +13,22 @@ void capture_wrist(const GxWristCapture&r,ID3D11Texture2D*source){
     if(!wristEye.swap){
         XrSwapchainCreateInfo sw{XR_TYPE_SWAPCHAIN_CREATE_INFO};sw.usageFlags=XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT|XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT;
         sw.format=selected_format;sw.sampleCount=1;sw.width=sw.height=WristExtent;sw.faceCount=sw.arraySize=sw.mipCount=1;
-        check(perf147.cpu("xrCreateSwapchain",[&](){return api.CreateSwapchain(session,&sw,&wristEye.swap);}),"CreateWrist");uint32_t n=0;
-        check(perf147.cpu("xrEnumerateSwapchainImages",[&](){return api.EnumerateSwapchainImages(wristEye.swap,0,&n,nullptr);}),"WristImageCount");demand(n&&n<=16,"WRIST_IMAGE_COUNT");
+        check(perf147.cpu("xrCreateSwapchain",[&](){return createSwap115(wristEye,sw);}),"CreateWrist");uint32_t n=0;
+        check(perf147.cpu("xrEnumerateSwapchainImages",[&](){return frameResult116(api.EnumerateSwapchainImages(wristEye.swap,0,&n,nullptr));}),"WristImageCount");demand(n&&n<=16,"WRIST_IMAGE_COUNT");
         wristEye.images.assign(n,{XR_TYPE_SWAPCHAIN_IMAGE_D3D11_KHR});
-        check(api.EnumerateSwapchainImages(wristEye.swap,n,&n,reinterpret_cast<XrSwapchainImageBaseHeader*>(wristEye.images.data())),"WristImages");
+        check(frameResult116(api.EnumerateSwapchainImages(wristEye.swap,n,&n,reinterpret_cast<XrSwapchainImageBaseHeader*>(wristEye.images.data()))),"WristImages");
     }
     uint32_t index=0;XrSwapchainImageAcquireInfo acquire{XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
-    check(perf147.cpu("xrAcquireSwapchainImage",[&](){return api.AcquireSwapchainImage(wristEye.swap,&acquire,&index);}),"WristAcquire");wristEye.acquired=true;
+    check(perf147.cpu("xrAcquireSwapchainImage",[&](){return frameResult116(api.AcquireSwapchainImage(wristEye.swap,&acquire,&index));}),"WristAcquire");wristEye.acquired=true;
     XrSwapchainImageWaitInfo wait{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};wait.timeout=1000000000;
-    demand(perf147.cpu("xrWaitSwapchainImage",[&](){return api.WaitSwapchainImage(wristEye.swap,&wait);})==XR_SUCCESS,"WRIST_WAIT");wristEye.waited=true;
+    {const XrResult rc115=perf147.cpu("xrWaitSwapchainImage",[&](){return frameResult116(api.WaitSwapchainImage(wristEye.swap,&wait));});wristEye.waited=rc115==XR_SUCCESS||rc115==XR_SESSION_LOSS_PENDING;demand(rc115==XR_SUCCESS,"WRIST_WAIT");}
     demand(index<wristEye.images.size()&&wristEye.images[index].texture,"WRIST_INDEX");auto*target=wristEye.images[index].texture;
     D3D11_TEXTURE2D_DESC td{};target->GetDesc(&td);target->GetDevice(owner.ReleaseAndGetAddressOf());
     demand(target!=source&&owner.Get()==device.Get()&&td.Width==WristExtent&&td.Height==WristExtent&&td.ArraySize==1&&td.MipLevels==1&&td.SampleDesc.Count==1&&
         swap_format(td.Format),"WRIST_TARGET");
     D3D11_BOX box{r.x,r.y,0,r.x+r.width,r.y+r.height,1};
     perf147.gpu(context.Get(),"wrist_copy",-1,0,[&](){swap_copy(target,source,0,0,&box,true);});context->Flush();health("wrist_copy");
-    XrSwapchainImageReleaseInfo release{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};check(perf147.cpu("xrReleaseSwapchainImage",[&](){return api.ReleaseSwapchainImage(wristEye.swap,&release);}),"WristRelease");
+    XrSwapchainImageReleaseInfo release{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};check(perf147.cpu("xrReleaseSwapchainImage",[&](){return frameResult116(api.ReleaseSwapchainImage(wristEye.swap,&release));}),"WristRelease");
     wristEye.acquired=wristEye.waited=false;wristFrame=frame;wristWidth=r.width;wristHeight=r.height;
     if(frame<=5||frame%120==0)log("WRIST frame="+std::to_string(frame)+" generation="+std::to_string(generation)+" rect="+std::to_string(r.x)+","+std::to_string(r.y)+","+std::to_string(r.width)+","+std::to_string(r.height));
 }
@@ -48,9 +48,9 @@ bool wrist_layer(XrCompositionLayerQuad&q,bool geometryOnly=false){
     q.size={wide,wide*float(wristHeight)/float(wristWidth)};return place_panel(q,gx_panel::MAP);
 }
 void close_wrist(){
-    if(wristEye.acquired){if(!wristEye.waited){XrSwapchainImageWaitInfo wait{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};wait.timeout=1000000000;
-        demand(perf147.cpu("xrWaitSwapchainImage",[&](){return api.WaitSwapchainImage(wristEye.swap,&wait);})==XR_SUCCESS,"WRIST_CLEANUP_WAIT");wristEye.waited=true;}
-        XrSwapchainImageReleaseInfo release{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};check(perf147.cpu("xrReleaseSwapchainImage",[&](){return api.ReleaseSwapchainImage(wristEye.swap,&release);}),"WristCleanupRelease");wristEye.acquired=wristEye.waited=false;}
-    if(wristEye.swap){wristEye.images.clear();check(api.DestroySwapchain(wristEye.swap),"DestroyWrist");wristEye.swap={};}
+    try{if(!lost116&&wristEye.acquired){if(!wristEye.waited){XrSwapchainImageWaitInfo wait{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};wait.timeout=1000000000;
+        {const XrResult rc115=perf147.cpu("xrWaitSwapchainImage",[&](){return frameResult116(api.WaitSwapchainImage(wristEye.swap,&wait));});wristEye.waited=rc115==XR_SUCCESS||rc115==XR_SESSION_LOSS_PENDING;demand(wristEye.waited,"WRIST_CLEANUP_WAIT");}}
+        XrSwapchainImageReleaseInfo release{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};check(perf147.cpu("xrReleaseSwapchainImage",[&](){return frameResult116(api.ReleaseSwapchainImage(wristEye.swap,&release));}),"WristCleanupRelease");wristEye.acquired=wristEye.waited=false;}}catch(...){if(!lost116)throw;}
+    if(wristEye.swap){wristEye.images.clear();retire(api.DestroySwapchain(wristEye.swap),"DestroyWrist");wristEye.swap={};wristEye.acquired=wristEye.waited=false;}
     wristFrame=wristHandFrame=0;wristHandValid=false;
 }

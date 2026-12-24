@@ -171,7 +171,7 @@ namespace GtavxrSuite {
                     }
                     var module=assembly.ManifestModule;
                     for(int i=1;i<=counts[0];i++) module.ResolveType(0x01000000|i);
-                    for(int i=1;i<=counts[1];i++) module.ResolveMember(0x0a000000|i);
+                    for(int i=1;i<=counts[1];i++) ResolveMember(module,0x0a000000|i);
                     foreach(var type in assembly.GetTypes())
                         foreach(var method in type.GetMethods(BindingFlags.DeclaredOnly|BindingFlags.Static|BindingFlags.Instance|
                                                               BindingFlags.Public|BindingFlags.NonPublic)) {
@@ -200,6 +200,22 @@ namespace GtavxrSuite {
                 result.Error="MOD_CLR_UNRESOLVED · "+error.Message;
             } finally { AppDomain.CurrentDomain.ReflectionOnlyAssemblyResolve-=resolve; }
             return result;
+        }
+
+        // A member that mentions the type parameters of the code around it (List<T>.Add inside a generic class or method)
+        // cannot be read on its own: .NET answers with this exact pair of errors, whatever the mod. Any type will do as the
+        // context; a member that does not exist is still reported, because members are matched before they are filled in.
+        static void ResolveMember(Module module,int token) {
+            try { module.ResolveMember(token);return; }
+            catch(ArgumentException error) { if(!(error.InnerException is BadImageFormatException)) throw; }
+            catch(BadImageFormatException) { }
+            var any=Assembly.ReflectionOnlyLoad(typeof(object).Assembly.FullName).GetType("System.Object");
+            var context=Enumerable.Repeat(any,64).ToArray();
+            try { module.ResolveMember(token,context,context); }
+            catch(ArgumentException) { }          // a constraint this stand-in type does not meet
+            catch(BadImageFormatException) { }
+            catch(System.Security.VerificationException) { }
+            catch(TypeLoadException) { }          // the same; a type that is missing was already found above
         }
 
         static bool HostVersionSupports(Version required,Version provided) {

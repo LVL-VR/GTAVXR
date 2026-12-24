@@ -54,34 +54,46 @@ inline bool editable(unsigned row)
 inline const char* modeLabel(unsigned m, bool es)
 {
     if (m == INSTANT)
-        return es ? "al instante" : "instant";
+        return es ? "Se aplica al instante" : "Applies at once";
     if (m == RESTART_GAME)
-        return es ? "reiniciar juego" : "restart game";
+        return es ? "Se aplica al reiniciar el juego" : "Applies when you restart the game";
     if (m == GTA_RESET_UNVERIFIED)
-        return es ? "solo lectura: reinicio de gráficos no verificado en VR"
-                  : "read-only: graphics reset unverified in VR";
+        return es ? "C\303\241mbialo en el men\303\272 de gr\303\241ficos del juego, fuera de VR"
+                  : "Change it in the game's graphics menu, outside VR";
     return "";
 }
 inline const char* rowName(unsigned row, bool es)
 {
     static const char* const en[ROW_COUNT] = {
-        "FXAA",        "Tessellation", "VR render scale",   "Shadows", "Soft shadows",
-        "Reflections", "MSAA",         "Ambient occlusion", "Water",   "Post FX",
-        "Grass",       "Particles",    "Textures",          "<  Back"};
-    static const char* const sp[ROW_COUNT] = {"FXAA",
-                                              "Teselado",
-                                              "Escala render VR",
-                                              "Sombras",
-                                              "Sombras suaves",
-                                              "Reflejos",
-                                              "MSAA",
-                                              "Oclusi\303\263n ambiental",
-                                              "Agua",
-                                              "Post FX",
-                                              "Hierba",
-                                              "Part\303\255culas",
-                                              "Texturas",
-                                              "<  Volver"};
+        "Edge smoothing (FXAA)",
+        "Surface detail",
+        "VR resolution",
+        "Shadows",
+        "Soft shadows",
+        "Reflections",
+        "Edge smoothing (MSAA)",
+        "Contact shadows",
+        "Water",
+        "Light and lens effects",
+        "Grass",
+        "Particles",
+        "Textures",
+        "<  Back"};
+    static const char* const sp[ROW_COUNT] = {
+        "Suavizado de bordes (FXAA)",
+        "Detalle de superficies",
+        "Resoluci\303\263n VR",
+        "Sombras",
+        "Sombras suaves",
+        "Reflejos",
+        "Suavizado de bordes (MSAA)",
+        "Sombras de contacto",
+        "Agua",
+        "Efectos de luz y lente",
+        "Hierba",
+        "Part\303\255culas",
+        "Texturas",
+        "<  Volver"};
     return row < ROW_COUNT ? (es ? sp[row] : en[row]) : "?";
 }
 struct Overrides
@@ -121,6 +133,21 @@ inline const char* tessellationName(int v, bool es)
     static const char* const en[4] = {"Off", "Normal", "High", "Very high"};
     static const char* const sp[4] = {"No", "Normal", "Alto", "Muy alto"};
     return v >= 0 && v <= 3 ? (es ? sp[v] : en[v]) : "?";
+}
+// The game's own names for its stored levels (its graphics menu shows shadows one step below the stored value).
+inline const char* levelName(unsigned row, int v, bool es)
+{
+    static const char* const en[4] = {"Normal", "High", "Very high", "Ultra"};
+    static const char* const sp[4] = {"Normal", "Alto", "Muy alto", "Ultra"};
+    static const char* const softEn[6] = {"Sharp", "Soft", "Softer", "Softest", "AMD CHS", "NVIDIA PCSS"};
+    static const char* const softSp[6] = {"N\303\255tidas", "Suaves", "M\303\241s suaves", "Muy suaves", "AMD CHS", "NVIDIA PCSS"};
+    if (row == SOFT_SHADOWS)
+        return v >= 0 && v < 6 ? (es ? softSp[v] : softEn[v]) : "?";
+    if (row == MSAA || row == AMBIENT_OCCLUSION)
+        return v <= 0 ? (es ? "No" : "Off") : row == MSAA ? "?" : levelName(TEXTURES, v - 1, es);
+    if (row == SHADOWS && --v < 0)
+        return es ? "No" : "Off";
+    return v >= 0 && v < 4 ? (es ? sp[v] : en[v]) : "?";
 }
  
 inline bool effectiveFxaa(int over, bool hostValue)

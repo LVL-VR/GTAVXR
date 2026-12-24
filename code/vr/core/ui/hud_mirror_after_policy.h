@@ -11,10 +11,10 @@ enum
     AtlasHeight = 2048,
     AtlasBytes = AtlasWidth * AtlasHeight * 4
 };
-inline bool budget(unsigned w, unsigned h, unsigned count)
+inline bool budget(unsigned w, unsigned h, unsigned count, unsigned samples = 1)
 {
-    return gx_hud_mirror::budget(w, h, count) &&
-           uint64_t(w) * h * 12 * count + AtlasBytes <= gx_hud_mirror::MaxBytes;
+    return gx_hud_mirror::budget(w, h, count, samples) &&
+           gx_hud_mirror::surfaceBytes(w,h,count,samples) + AtlasBytes <= gx_hud_mirror::MaxBytes;
 }
 inline bool admitted(const GxUiItem& crop, unsigned w, unsigned h)
 {

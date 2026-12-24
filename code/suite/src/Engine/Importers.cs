@@ -12,6 +12,7 @@ namespace GtavxrSuite {
         public string title {get;set;}
         public List<string> notes {get;set;}
         public List<string> notes_en {get;set;}           // the same notes in English
+        public List<string> notes_pt {get;set;}           // and in Portuguese
         public string title_en {get;set;}
         public List<string> args {get;set;}
         public string mvga {get;set;}
@@ -116,7 +117,7 @@ namespace GtavxrSuite {
             var retail=LegacyGamePolicy.Legacy3889();
             if(!String.Equals(retail["GTA5.exe"],retailExe,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Release targets another GTA build");
             var v=new VersionManifest{id=contract!=null?contract.id:IdFor(name),build=contract!=null?contract.build:BuildOf(name),title=contract!=null?contract.title:TitleOf(name),title_en=contract!=null?contract.title_en:null,
-                channel=embedded||name==stable?"stable":"test",embedded_release=embedded,added_utc=DateTime.UtcNow.ToString("o"),notes=contract!=null&&contract.notes!=null?contract.notes:new List<string>(),notes_en=contract!=null?contract.notes_en:null,
+                channel=embedded||name==stable?"stable":"test",embedded_release=embedded,added_utc=DateTime.UtcNow.ToString("o"),notes=contract!=null&&contract.notes!=null?contract.notes:new List<string>(),notes_en=contract!=null?contract.notes_en:null,notes_pt=contract!=null?contract.notes_pt:null,
                 source_name=name,source_sha256=releaseSha,retail=retail,files=new List<FileRef>(),runtime=new List<FileRef>(),
                 mvga=contract!=null?contract.mvga:"none",mvga_arg=contract!=null?contract.mvga_arg:null,content=contract!=null?contract.content:null,
                 script_host=contract!=null?contract.script_host:null,script_host_arg=contract!=null?contract.script_host_arg:null,
@@ -279,7 +280,7 @@ namespace GtavxrSuite {
         public Profile CreateFrom(string name,string versionId,string userSource,List<SaveFileRef> files,string vrIni,string origin){
             var p=new Profile{id=Ids.New().Substring(0,16),name=name,color=lib.Profiles().Count%Palette,version=versionId,mods=new List<string>(),created_utc=DateTime.UtcNow.ToString("o"),user=files,origin=origin};
             UserTree.Verify(userSource,files);UserTree.CopyInto(userSource,files,lib.UserDir(p.id));
-            if(vrIni!=null){File.Copy(vrIni,lib.VrSettingsFile(p.id),true);p.has_vr_settings=true;}
+            if(vrIni!=null){SafeFs.CopyOver(vrIni,lib.VrSettingsFile(p.id));p.has_vr_settings=true;}
             lib.SaveProfile(p);return p;
         }
         public const int Palette=6;
@@ -287,25 +288,23 @@ namespace GtavxrSuite {
             var profile=Duplicate(previous.id,previous.name+" · GTAVXR "+SuiteApp.Version,true);
             profile.version=versionId;
             profile.options=previous.options==null?null:new Dictionary<string,string>(previous.options);
-            foreach(var pair in new[]{new[]{lib.ScriptsDir(previous.id),lib.ScriptsDir(profile.id)},
-                                      new[]{lib.AsiDir(previous.id),lib.AsiDir(profile.id)}}){
-                var files=UserTree.Snapshot(pair[0]);
-                UserTree.CopyInto(pair[0],files,pair[1]);
-            }
             lib.SaveProfile(profile);
             return profile;
         }
         // New profile from the player's normal GTA saves (copy) or an empty new story.
         public Profile CreateProfile(string name,string versionId,bool copyNormalSaves,string copyVrFromProfile){
             string src=env.UserDataDir;
-            var files=UserTree.Snapshot(src,!copyNormalSaves||EmbeddedRelease.UsesStoryData(versionId));
+            // Only read here, never mirrored back: a foreign file that OneDrive cannot give is left out and noted.
+            var unread=new List<string>();
+            var files=UserTree.Snapshot(src,!copyNormalSaves||EmbeddedRelease.UsesStoryData(versionId),unread);
             if(!copyNormalSaves)files=files.Where(f=>f.relative=="settings.xml").ToList();
             string ini=null;if(copyVrFromProfile!=null){string f=lib.VrSettingsFile(copyVrFromProfile);if(File.Exists(f))ini=f;}
             var p=CreateFrom(name,versionId,src,files,ini,copyNormalSaves?"new-copy-normal":"new-story");
+            if(unread.Count!=0)Json.Atomic(SafeFs.Under(env.Dir("reports"),"cloud-files-"+p.id+".json"),new { profile=p.id, omitted=unread });
             if(ini==null){
                 // No profile to copy from: start like "Historia VR" (its settings list, not its calibration), so every
                 // version, old ones too, starts the same. The game fills in everything else with its own defaults.
-                File.WriteAllText(lib.VrSettingsFile(p.id),StartingVrSettings,new System.Text.UTF8Encoding(false));
+                SafeFs.WriteText(lib.VrSettingsFile(p.id),StartingVrSettings);
                 p=lib.Profile(p.id);p.has_vr_settings=true;lib.SaveProfile(p);
             }
             return p;
@@ -399,7 +398,13 @@ namespace GtavxrSuite {
             var files=storyOnly||EmbeddedRelease.UsesStoryData(p.version)?p.user.Where(f=>UserTree.IsStoryData(f.relative)||
                 f.relative.StartsWith(StoryStart.Archive,StringComparison.OrdinalIgnoreCase)).ToList():p.user;
             var copy=CreateFrom(name,p.version,lib.UserDir(id),files,p.has_vr_settings&&File.Exists(ini)?ini:null,"copy");
+            copy.options=p.options==null?null:new Dictionary<string,string>(p.options);
             copy.mods=new List<string>(p.mods);copy.color=(p.color+1)%Palette;copy.image=p.image;
+            foreach(var pair in new[]{new[]{lib.ScriptsDir(p.id),lib.ScriptsDir(copy.id)},
+                                      new[]{lib.AsiDir(p.id),lib.AsiDir(copy.id)}}){
+                var configurationFiles=UserTree.Snapshot(pair[0]);
+                UserTree.CopyInto(pair[0],configurationFiles,pair[1]);
+            }
             copy.imported_save_account=p.imported_save_account;copy.story_start=p.story_start;lib.SaveProfile(copy);return copy;
         }
     }

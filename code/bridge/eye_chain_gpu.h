@@ -23,6 +23,7 @@
 #include "eye_chain.h"
 #include "eye_chain_log.h"
 #include "ngx_iface.h"
+#include "dlss_sr_mode.h"
 #include "eye_chain_cs_bytes.h"
 #include "eye_chain_vs_bytes.h"
 #include "eye_chain_ps_bytes.h"
@@ -77,7 +78,9 @@ public:
 struct BlitConstants { float src[4]; float srcSize[2]; float dstOrigin[2]; float dstSize[2]; uint32_t flags, pad; };
 
 class Blitter {
+    friend struct ChainProbe;
     ComPtr<ID3D11Device> device_; ComPtr<ID3DDeviceContextState> state_;
+    ComPtr<ID3D11BlendState> subtitleBlend_;
     ComPtr<ID3D11VertexShader> vs_; ComPtr<ID3D11PixelShader> ps_; ComPtr<ID3D11Buffer> constants_;
     ComPtr<ID3D11SamplerState> sampler_; ComPtr<ID3D11RasterizerState> raster_; ComPtr<ID3D11DepthStencilState> depth_;
     struct Target { ID3D11Texture2D* texture; ComPtr<ID3D11RenderTargetView> view; bool linearize; };
@@ -97,7 +100,13 @@ class Blitter {
     }
 public:
     bool ready() const { return ps_ != nullptr; }
-    void close() { targets_.clear(); scratch_.clear(); depth_.Reset(); raster_.Reset(); sampler_.Reset(); constants_.Reset(); ps_.Reset(); vs_.Reset(); state_.Reset(); device_.Reset(); }
+    void forget115(ID3D11Texture2D* t){
+        if(!t)return;
+        for(auto i=targets_.begin();i!=targets_.end();++i){
+            if(i->texture==t){targets_.erase(i);return;}
+        }
+    }
+    void close() { subtitleBlend_.Reset();targets_.clear(); scratch_.clear(); depth_.Reset(); raster_.Reset(); sampler_.Reset(); constants_.Reset(); ps_.Reset(); vs_.Reset(); state_.Reset(); device_.Reset(); }
     void init(ID3D11Device* d)
     {
         if(ready()) return;
@@ -116,12 +125,12 @@ public:
     }
     // source rect (sx,sy,sw,sh of a srcW x srcH texture) -> target viewport (dx,dy,dw,dh); bilinear unless sizes match
     void draw(ID3D11DeviceContext* c, ID3D11Texture2D* t, uint32_t dx, uint32_t dy, uint32_t dw, uint32_t dh, ID3D11ShaderResourceView* src,
-              uint32_t sx, uint32_t sy, uint32_t sw, uint32_t sh, uint32_t srcW, uint32_t srcH, bool opaque)
+              uint32_t sx, uint32_t sy, uint32_t sw, uint32_t sh, uint32_t srcW, uint32_t srcH, bool opaque, float shade=0.f, unsigned detail=0)
     {
         Need(ready() && c && t && src && dw && dh && sw && sh, "blit_input");
         Target& x = target(t);
         BlitConstants k{{(float)sx, (float)sy, (float)sw, (float)sh}, {(float)srcW, (float)srcH}, {(float)dx, (float)dy}, {(float)dw, (float)dh},
-                        (sw != dw || sh != dh ? 1u : 0u) | (x.linearize ? 2u : 0u) | (opaque ? 4u : 0u), 0};
+                        (sw != dw || sh != dh ? 1u : 0u) | (x.linearize ? 2u : 0u) | (opaque ? 4u : 0u), detail};
         ComPtr<ID3D11DeviceContext1> c1; Hr(c->QueryInterface(IID_PPV_ARGS(&c1)), "blit_context1");
         StateScope saved(c1.Get(), state_.Get()); Need(saved.valid(), "blit_state_swap");
         c1->ClearState();
@@ -129,6 +138,18 @@ public:
         D3D11_VIEWPORT v{}; v.TopLeftX = (float)dx; v.TopLeftY = (float)dy; v.Width = (float)dw; v.Height = (float)dh; v.MaxDepth = 1;
         c1->RSSetViewports(1, &v); c1->RSSetState(raster_.Get());
         ID3D11RenderTargetView* rtv = x.view.Get(); c1->OMSetRenderTargets(1, &rtv, NULL); c1->OMSetDepthStencilState(depth_.Get(), 0);
+        if(shade>0.f){
+            if(!subtitleBlend_){
+                D3D11_BLEND_DESC desc{}; auto& b=desc.RenderTarget[0];b.BlendEnable=TRUE;
+                b.SrcBlend=D3D11_BLEND_SRC_ALPHA;b.DestBlend=D3D11_BLEND_INV_SRC_ALPHA;b.BlendOp=D3D11_BLEND_OP_ADD;
+                b.SrcBlendAlpha=D3D11_BLEND_ONE;b.DestBlendAlpha=D3D11_BLEND_INV_SRC_ALPHA;b.BlendOpAlpha=D3D11_BLEND_OP_ADD;
+                b.RenderTargetWriteMask=D3D11_COLOR_WRITE_ENABLE_ALL;
+                Hr(device_->CreateBlendState(&desc,&subtitleBlend_),"subtitle_blend");
+            }
+            const float dark[4]={0,0,0,shade};
+            c1->ClearRenderTargetView(rtv,dark);
+            c1->OMSetBlendState(subtitleBlend_.Get(),nullptr,0xffffffff);
+        }
         c1->IASetInputLayout(NULL); c1->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         c1->VSSetShader(vs_.Get(), NULL, 0); c1->PSSetShader(ps_.Get(), NULL, 0);
         ID3D11Buffer* cb = constants_.Get(); c1->PSSetConstantBuffers(0, 1, &cb);
@@ -162,13 +183,13 @@ public:
     }
     // CopyResource / CopySubresourceRegion semantics into a target of another 8-bit family (RGBA swapchains, A2)
     void copy(ID3D11DeviceContext* c, ID3D11Texture2D* t, uint32_t dx, uint32_t dy, ID3D11Texture2D* s,
-              const D3D11_BOX* box, bool opaque = false)
+              const D3D11_BOX* box, bool opaque = false,unsigned detail=0)
     {
         D3D11_TEXTURE2D_DESC sd{}; s->GetDesc(&sd);
         const uint32_t sx = box ? box->left : 0, sy = box ? box->top : 0, sw = box ? box->right - box->left : sd.Width, sh = box ? box->bottom - box->top : sd.Height;
         Need(sx + sw <= sd.Width && sy + sh <= sd.Height, "copy_source_rect");
         ComPtr<ID3D11ShaderResourceView> view = readable(c, s);
-        draw(c, t, dx, dy, sw, sh, view.Get(), sx, sy, sw, sh, sd.Width, sd.Height, opaque);
+        draw(c, t, dx, dy, sw, sh, view.Get(), sx, sy, sw, sh, sd.Width, sd.Height, opaque,0.f,detail);
     }
 };
 
@@ -198,20 +219,32 @@ struct Forwarder {
 };
 inline bool NgxGood(int r) { return NgxOk(r) && r != GX_FWD_EXCEPTION && r != GX_FWD_NO_EXPORT && r != GX_FWD_NOT_LOADED && r != GX_FWD_BAD_ARGUMENT; }
 
-struct CaptureConstants { float relFromClip[16]; float prevClipFromRel[16]; float size[2]; float jitter[2]; uint32_t reset, pad[3]; };
+struct CaptureConstants { float relFromClip[16]; float prevClipFromRel[16]; float size[2]; float jitter[2]; uint32_t reset; float farWithin; uint32_t pad[2]; };
 
 class Chain {
+    friend struct ChainProbe; // offline consumer control; no runtime test switch/export
 public:
     // DLSS conventions, measured by the offline alignment control P4 against the real SR model (2026-11-03: jitter +1 / MV +1
     // error 0.0100, MV -1 0.0117, jitter -1 0.0172 / 0.0215 vs a 2x2 output-size ground truth of a moving camera)
     float jitterSign = 1.f;        // NGX Jitter.Offset = jitterSign * measured image shift
     float motionScale = 1.f;       // NGX MV.Scale (the capture writes previous - current, render pixels)
     std::function<void(const std::string&)> log = [](const std::string&) {};
+    unsigned detail112=0;
     bool timing = false;           // developer mode readings (GPU ms per stage)
 
+    void forget115(ID3D11Texture2D* t){blit_.forget115(t);}
     bool active() const { return configured_; }
     uint32_t render_width() const { return rw_; }
     uint32_t render_height() const { return rh_; }
+    bool rejected_pair(uint64_t generation) const { return rejectedGeneration_==generation&&generation!=0; }
+    // Only Session may call this between OpenXR frames, after both eyes drained.
+    // Preserve allocated NGX resources until normal close/fence retirement.
+    void native_fallback() {
+        Need(configured_&&state_==gx_eye_chain::BLIT_FALLBACK,"fallback_transition_state");
+        drop_pending();invalidate_history();srOn_=nrReady_=false;
+        rw_=ow_;rh_=oh_;state_=gx_eye_chain::NATIVE;strain_=0;skippedGeneration_=0;
+        say("EYE_CHAIN state=native render="+std::to_string(rw_)+"x"+std::to_string(rh_)+" reason="+reason_);
+    }
 
     // 0 = NR/SR ready, 1 = runs as the D3D11 bilinear blit (reason logged); throws only when even the blit cannot exist
     int configure(ID3D11Device* d, ID3D11DeviceContext* c, const GxEyeChainConfig& k, const std::wstring& dataDir, const std::wstring& bridgeDir)
@@ -234,18 +267,20 @@ public:
     void guides(const GxEyeGuides* g, ID3D11Resource* depth)
     {
         pendingDepth_ = depth; pendingHas_ = g != nullptr;
-        if(g) { Need(g->size == sizeof(*g) && g->version == 1 && g->eye < 2, "guides_abi"); pending_ = *g; }
+        if(g) { Need(g->size == sizeof(*g) && g->version == 1 && g->eye < 2 && g->reset < 4, "guides_abi"); pending_ = *g; }
         pendingSet_ = true;
     }
     void set_params(uint32_t enabled, uint32_t intensity, uint32_t compare)
     {
         Need(enabled <= 1 && intensity <= 100 && compare <= 1, "neural_params");
+        if((enabled!=0)!=nrWanted_){processedMask_=0;processedPair_=false;}
         if(enabled && !nrWanted_) for(auto& e : eyes_) e.nrHistory = false;
         nrWanted_ = enabled != 0; intensity_ = intensity; compare_ = compare;
     }
     void invalidate_history()
     {
         for(auto& eye : eyes_) eye.history = eye.nrHistory = false;
+        processedMask_=0;processedPair_=false;
         note_transition();
     }
     // Diagnostic only: report again which path each eye takes after a transition (bounded per session).
@@ -261,10 +296,11 @@ public:
     bool pending() const { return pendingSet_ || pendingDepth_; }
     void status(GxEyeChainStatus& s) const
     {
-        memset(&s, 0, sizeof(s)); s.size = sizeof(s); s.version = 1; s.state = state_; s.neural_active = nrReady_ && nrWanted_ ? 1u : 0u;
-        s.upscale = srOn_ ? upscale_ : 0u; s.compare = compare_; s.fault_stage = faultStage_; s.fault_code = (uint32_t)faultCode_;
+        memset(&s, 0, sizeof(s)); s.size = sizeof(s); s.version = 1; s.state = state_; s.neural_active = state_==gx_eye_chain::CHAIN&&processedPair_&&processedNr_&&nrReady_ && nrWanted_ ? 1u : 0u;
+        s.upscale = state_==gx_eye_chain::CHAIN&&processedPair_&&processedSr_&&srOn_ ? upscale_ : 0u; s.compare = compare_; s.fault_stage = faultStage_; s.fault_code = (uint32_t)faultCode_;
         s.ms_capture = (float)ms_[0]; s.ms_neural = (float)ms_[1]; s.ms_upscale = (float)ms_[2]; s.ms_return = (float)ms_[3];
-        strncpy_s(s.reason, sizeof(s.reason), reason_.c_str(), _TRUNCATE);
+        const std::string& note=reason_.empty()&&nrWanted_&&!nrReady_?nrNote_:reason_;
+        strncpy_s(s.reason, sizeof(s.reason), (note.empty()&&state_==gx_eye_chain::CHAIN&&!processedPair_?"awaiting_pair":note.c_str()), _TRUNCATE);
     }
     // world eye e: source = the game's render-size eye output, target = this eye's output-size swapchain image
     void present(ID3D11DeviceContext* c, unsigned e, uint64_t generation, ID3D11Texture2D* source, ID3D11Texture2D* target)
@@ -272,15 +308,40 @@ public:
         Need(configured_ && e < 2 && source && target, "present_input");
         const bool had = pendingSet_; pendingSet_ = false;
         ComPtr<ID3D11Resource> depth; depth.Swap(pendingDepth_);
-        if(state_ == gx_eye_chain::CHAIN && had && depth) {
+        if(generation&&skippedGeneration_==generation) {   // the other eye of a skipped pair: same simple picture
+            pairLog_.fallback(e,generation,"skipped_pair",sayer());plain(c,source,target);return;
+        }
+        if(rejected_pair(generation)) {
+            for(auto& eye:eyes_)eye.history=eye.nrHistory=false;
+            pairLog_.fallback(e,generation,"rejected_pair",sayer());plain(c,source,target);return;
+        }
+        if(state_ == gx_eye_chain::CHAIN) {
             try {
+                Need(had&&depth&&pendingHas_,"missing_capture_inputs");
                 run(c, e, generation, source, target, depth.Get());
                 const bool nr = nrReady_ && nrWanted_ && eyes_[e].nrH;
+                if(processedGeneration_!=generation){processedGeneration_=generation;processedMask_=0;}
+                if(!processedMask_){processedSr_=srOn_;processedNr_=nr;}
+                if(processedSr_!=srOn_||processedNr_!=nr)throw Error{"pair_mode_changed",0};
+                processedMask_|=1u<<e;processedPair_=processedMask_==3;
+                if(processedPair_&&strain_)--strain_;
                 pairLog_.success(e, generation, srOn_, nr, sayer());
                 return;
-            } catch(const Error& x) { fail(x); }
+            } catch(const Error& x) {
+                if(skip(x,generation)) {
+                    pairLog_.fallback(e,generation,x.stage,sayer());plain(c,source,target);return;
+                }
+                rejectedGeneration_=generation;
+                // NR evaluation failed before command-list submission. Discard
+                // that list; the next complete pair can still use healthy SR.
+                if(std::string(x.stage)=="nr_evaluate"&&srOn_&&dev12_&&SUCCEEDED(dev12_->GetDeviceRemovedReason())) {
+                    if(list_)list_->Close();recording_=false;nrReady_=false;nrNote_="nr_evaluate "+hex(x.code);
+                    reason_=nrNote_;faultStage_=2;faultCode_=x.code;
+                    invalidate_history();say("EYE_CHAIN state=sr_only reason="+nrNote_);
+                } else fail(x);
+            }
         }
-        pairLog_.fallback(e, generation, state_ != gx_eye_chain::CHAIN ? "blit_fallback" : had ? "missing_depth" : "missing_capture_inputs",
+        pairLog_.fallback(e, generation, state_ != gx_eye_chain::CHAIN ? "blit_fallback" : "nr_failed_pair",
                           sayer());
         eyes_[e].history = false; eyes_[e].nrHistory = false;
         plain(c, source, target);
@@ -300,7 +361,10 @@ public:
         rb_.Reset(); qheap_.Reset(); for(auto& a : alloc_) a.Reset(); list_.Reset(); queue_.Reset(); fence11_.Reset(); fence12_.Reset(); dev12_.Reset();
         capture_.Reset(); captureCb_.Reset(); captureState_.Reset(); ctx4_.Reset(); dev5_.Reset(); pendingDepth_.Reset();
         blit_.close(); configured_ = false; state_ = gx_eye_chain::NATIVE;
-        pairLog_.close();
+        pairLog_.close();processedGeneration_=0;processedMask_=0;processedPair_=processedSr_=processedNr_=false;rejectedGeneration_=skippedGeneration_=0;strain_=skips_=0;recording_=false;srOn_=nrReady_=nrTried_=nrWanted_=false;
+        pendingSet_=pendingHas_=false;reason_.clear();nrNote_.clear();faultStage_=0;faultCode_=0;
+        value_=0;submissions_=0;memset(slotValue_,0,sizeof(slotValue_));memset(slotTimed_,0,sizeof(slotTimed_));
+        memset(ms_,0,sizeof(ms_));context_=nullptr;device_.Reset();upscale_=compare_=0;
     }
 
 private:
@@ -320,10 +384,39 @@ private:
     struct Times11 { ComPtr<ID3D11Query> disjoint, t[4]; bool pending = false; } t11_[kSlots];
     Forwarder sr_, nr_; Eye eyes_[2]; Blitter blit_;
     GxEyeGuides pending_{}; ComPtr<ID3D11Resource> pendingDepth_; bool pendingSet_ = false, pendingHas_ = false;
+    uint64_t processedGeneration_=0;
+    unsigned processedMask_=0;bool processedPair_=false,processedSr_=false,processedNr_=false;
     bool configured_ = false, srOn_ = false, nrReady_ = false, nrWanted_ = false, nrTried_ = false;
     uint32_t rw_ = 0, rh_ = 0, ow_ = 0, oh_ = 0, upscale_ = 0, intensity_ = 50, compare_ = 0, state_ = gx_eye_chain::NATIVE, faultStage_ = 0;
     long faultCode_ = 0; std::string reason_, nrNote_; std::wstring dataDir_, dlssDir_, forwarderDir_; double ms_[4] = {};
     gx_eye_chain_log::PairLog pairLog_;   // diagnostic only
+    uint64_t rejectedGeneration_=0;
+    // One incomplete picture is not a broken DLSS: that pair is shown without it and the next one starts a new history.
+    // Only failures that keep coming, or a lost graphics device, turn it off for the session. A good pair takes one
+    // point off, so about 120 pictures without data in a row, or three stalls or model errors close together, do it.
+    static const unsigned kStrainLimit=480,kStrainData=4,kStrainStall=160;
+    uint64_t skippedGeneration_=0;unsigned strain_=0,skips_=0;bool recording_=false;
+    static unsigned strain(const char* stage)
+    {
+        static const char* const data[]={"missing_capture_inputs","guides_identity","pair_mode_changed","source_shape","depth_format"};
+        static const char* const stall[]={"allocator_wait","late_nr_idle","sr_evaluate"};
+        for(const char* s:data)if(!strcmp(s,stage))return kStrainData;
+        for(const char* s:stall)if(!strcmp(s,stage))return kStrainStall;
+        return 0;
+    }
+    bool skip(const Error& x,uint64_t generation)
+    {
+        const unsigned cost=strain(x.stage);
+        if(!cost||!dev12_||FAILED(dev12_->GetDeviceRemovedReason())||FAILED(device_->GetDeviceRemovedReason()))return false;
+        if(recording_){recording_=false;if(FAILED(list_->Close()))return false;}
+        strain_+=cost;if(strain_>=kStrainLimit)return false;
+        skippedGeneration_=generation;++skips_;
+        for(auto& eye:eyes_)eye.history=eye.nrHistory=false;
+        processedMask_=0;processedPair_=false;
+        if(skips_<=8||!(skips_%64))say(std::string("EYE_CHAIN skipped_pair stage=")+x.stage+" code="+hex(x.code)+" generation="+std::to_string(generation)+
+            " skips="+std::to_string(skips_)+" strain="+std::to_string(strain_)+"/"+std::to_string(kStrainLimit));
+        return true;
+    }
 
     void say(const std::string& s) { try { log(s); } catch(...) {} }
     auto sayer() { return [this](const std::string& s) { say(s); }; }
@@ -331,13 +424,14 @@ private:
     void fail(const Error& e)
     {
         state_ = gx_eye_chain::BLIT_FALLBACK; reason_ = e.stage; faultCode_ = e.code; faultStage_ = 1;
+        invalidate_history();
         say("EYE_CHAIN state=blit_fallback stage=" + reason_ + " code=" + hex(e.code));
     }
     void plain(ID3D11DeviceContext* c, ID3D11Texture2D* source, ID3D11Texture2D* target)
     {
         D3D11_TEXTURE2D_DESC s{}, t{}; source->GetDesc(&s); target->GetDesc(&t);
         ComPtr<ID3D11ShaderResourceView> view = blit_.readable(c, source);
-        blit_.draw(c, target, 0, 0, t.Width, t.Height, view.Get(), 0, 0, s.Width, s.Height, s.Width, s.Height, true);
+        blit_.draw(c, target, 0, 0, t.Width, t.Height, view.Get(), 0, 0, s.Width, s.Height, s.Width, s.Height, true,0.f,detail112);
     }
     bool wait(UINT64 v, DWORD ms)
     {
@@ -411,14 +505,16 @@ private:
         // NGX: SR is required when an upscale is asked; NR is optional (missing model = NR unavailable, SR keeps running)
         Need(!dlssDir_.empty(), "dlss_dir");
         if(upscale_) {
+            uint32_t ngxQuality=0;Need(gx_eye_chain::NgxSrQuality(upscale_,ngxQuality),"sr_quality");
             const int r = sr_.open(forwarderDir_ + L"\\nvngx.dll_gtavxr_sr.dll", dlssDir_ + L"\\nvngx_dlss.dll", 1);
             if(r) throw Error{r == 1 || r == 2 ? "sr_forwarder" : "sr_model", r};
             int n = sr_.init(0x47544158ull, dataDir_.c_str(), dev12_.Get()); if(!NgxGood(n)) throw Error{"sr_init", n};
             for(auto& e : eyes_) {
                 n = sr_.alloc(&e.srP); if(!NgxGood(n) || !e.srP) throw Error{"sr_alloc", n};
                 sr_.setU(e.srP, "Width", rw_); sr_.setU(e.srP, "Height", rh_); sr_.setU(e.srP, "OutWidth", ow_); sr_.setU(e.srP, "OutHeight", oh_);
-                sr_.setU(e.srP, "PerfQualityValue", 0); sr_.setU(e.srP, "DLSS.Feature.Create.Flags", (1u << 1) | (1u << 3) | (1u << 6));  // MV low-res, depth inverted, auto exposure
+                sr_.setU(e.srP, "PerfQualityValue", ngxQuality); sr_.setU(e.srP, "DLSS.Feature.Create.Flags", (1u << 1) | (1u << 3) | (1u << 6));  // MV low-res, depth inverted, auto exposure
                 sr_.setU(e.srP, "CreationNodeMask", 1); sr_.setU(e.srP, "VisibilityNodeMask", 1);
+                say("EYE_CHAIN sr_create eye="+std::to_string(unsigned(&e-&eyes_[0]))+" selected="+std::to_string(upscale_)+" ngx_quality="+std::to_string(ngxQuality));
                 n = sr_.create(list_.Get(), e.srP, &e.srH); if(!NgxGood(n) || !e.srH) throw Error{"sr_create", n};
                 submit_and_wait("sr_create_submit");
             }
@@ -480,10 +576,11 @@ private:
         Hr(device_->CreateShaderResourceView(depthTexture.Get(), &dv, &depthS), "depth_srv");
         // history: fresh guides of this eye and pair, and no reset
         const bool fresh = pendingHas_ && pending_.eye == eyeIndex && pending_.generation == generation && pending_.render_width == rw_ && pending_.render_height == rh_;
-        const bool reset = !fresh || pending_.reset || !e.history;
+        Need(fresh,"guides_identity");
+        const bool reset = (pending_.reset & 1) || !e.history;
         CaptureConstants k{};
         if(fresh) { memcpy(k.relFromClip, pending_.rel_from_clip, 64); memcpy(k.prevClipFromRel, pending_.prev_clip_from_rel, 64); k.jitter[0] = pending_.jitter_px[0]; k.jitter[1] = pending_.jitter_px[1]; }
-        k.size[0] = (float)rw_; k.size[1] = (float)rh_; k.reset = reset ? 1u : 0u;
+        k.size[0] = (float)rw_; k.size[1] = (float)rh_; k.reset = reset ? 1u : 0u; k.farWithin = (pending_.reset & 2) ? 2.f : 0.f;
         LARGE_INTEGER now; QueryPerformanceCounter(&now); LARGE_INTEGER f; QueryPerformanceFrequency(&f);
         const float dtMs = e.last ? (float)(1000.0 * (now.QuadPart - e.last) / f.QuadPart) : 11.1f; e.last = now.QuadPart;
         const unsigned slot = submissions_++ % kSlots;
@@ -525,7 +622,7 @@ private:
                 D3D12_RANGE none{0, 0}; rb_->Unmap(0, &none);
             }
         }
-        Hr(alloc_[slot]->Reset(), "allocator_reset"); Hr(list_->Reset(alloc_[slot].Get(), NULL), "list_reset");
+        Hr(alloc_[slot]->Reset(), "allocator_reset"); Hr(list_->Reset(alloc_[slot].Get(), NULL), "list_reset"); recording_ = true;
         const bool nrRun = nrReady_ && nrWanted_ && e.nrH;
         {
             D3D12_RESOURCE_BARRIER b[4] = {transition(e.color12.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE),
@@ -587,7 +684,7 @@ private:
             list_->ResourceBarrier(4, b);
         }
         list_->ResolveQueryData(qheap_.Get(), D3D12_QUERY_TYPE_TIMESTAMP, slot * 3, 3, rb_.Get(), slot * 24);
-        Hr(list_->Close(), "list_close");
+        recording_ = false; Hr(list_->Close(), "list_close");
         // GPU-side waits only; the D3D11 wait below is issued after this submission was accepted (a removed D3D12 device
         // completes its fences, so the game's queue is never left waiting on a value nobody will signal)
         Hr(queue_->Wait(fence12_.Get(), inputs), "queue_wait");
@@ -600,7 +697,7 @@ private:
         Hr(ctx4_->Wait(fence11_.Get(), done), "return_wait");
         if(time11) c->End(t11.t[2].Get());
         D3D11_TEXTURE2D_DESC t{}; target->GetDesc(&t);
-        blit_.draw(c, target, 0, 0, t.Width, t.Height, e.outS.Get(), 0, 0, ow_, oh_, ow_, oh_, true);
+        blit_.draw(c, target, 0, 0, t.Width, t.Height, e.outS.Get(), 0, 0, ow_, oh_, ow_, oh_, true,0.f,detail112);
         if(time11) { c->End(t11.t[3].Get()); c->End(t11.disjoint.Get()); disjointEnd.q = nullptr; t11.pending = true; }
     }
 };

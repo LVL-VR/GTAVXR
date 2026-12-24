@@ -1,5 +1,7 @@
 # Content mods and scripts
 
+**[Mod compatibility](#compatibility-tracker) · [Mod wishlist](#mod-wishlist) · [Request a mod](https://github.com/LVL-VR/GTAVXR/issues/new?template=mod-wishlist.yml)**
+
 Import mods from the **Mods** screen, then enable them in the profile you plan to play. A separate test profile makes it easier to try combinations of content packs.
 
 ## Import and enable mods
@@ -8,7 +10,8 @@ Import mods from the **Mods** screen, then enable them in the profile you plan t
 2. Select **Mods** in the Suite’s top navigation, next to **Play** and **Settings**. In **Mod Library**, select **Add mod** and choose the mod file. You can also drop the file or an extracted mod folder onto the **Mods** screen. Review the mod entry, requirements, and compatibility messages.
 3. From **Play**, open your profile and select its **Mods** tab. Enable the mod and use **Customize** when the Suite offers options for the pack.
 4. Resolve any conflicts listed for the profile. Import required add-ons too, then select **Play** to apply your choices.
-5. To return to the base experience, disable the mods in that profile and launch again. Imported mods remain in your library for other profiles.
+5. After playing, the same **Mods** tab says if a mod, or some of its files, was not used and why.
+6. To return to the base experience, disable the mods in that profile and launch again. Imported mods remain in your library for other profiles.
 
 ### Existing OpenIV mods and split downloads
 
@@ -47,3 +50,36 @@ Open **VR Menu → Mods**, select **Pedestrians** or **Traffic and parked cars**
 - If the Suite flags a script as incompatible, read the reason on its mod entry and select a suitable Legacy version or disable it for that profile. Compatibility with a library such as NativeUI depends on the specific mod, its dependencies and the APIs it calls.
 
 If a mod imports but fails in-game, record its name, version, and exact error. Launch the same profile with that mod disabled to compare. [Troubleshooting](TROUBLESHOOTING.md#mods-and-graphics)
+
+## Handling tables
+
+Some large packs bring files GTAVXR does not support, such as **carcols.ymt** in NaturalVision Evolved, and their own effects and shaders. The Suite leaves those files out, applies the rest and lists what it left out. The result can differ from the mod in normal GTA.
+
+A mod card confirms an import. It does not guarantee every change in the mod is active. The standard handling-table merge only carries collision damage, weapon damage and deformation multipliers for matching records. Do not rely on DriveV 7.5 Legacy for traction, suspension or acceleration changes through this importer. Full support for that package has not been verified.
+
+## Mod wishlist
+
+**[View compatibility](#compatibility-tracker) · [Browse requests and vote](https://github.com/LVL-VR/GTAVXR/issues?q=is%3Aissue%20in%3Atitle%20%22Mod%20Wishlist%22%20sort%3Areactions-%2B1-desc) · [Request a mod](https://github.com/LVL-VR/GTAVXR/issues/new?template=mod-wishlist.yml)**
+
+1. Search for the mod first. If you find it, sign in to GitHub and add a 👍 reaction to the original post. Comment if you have new details.
+2. If it is missing, choose **Request a mod**. Keep **[Mod Wishlist]** in the title and add the mod name. Paste the author’s link, say whether you tried it and describe what you want to do in VR. Select **Create issue**. A test is optional.
+3. Your request appears in the live wishlist. The team updates the table below after reviewing evidence. Votes guide priorities. They do not guarantee support.
+
+One mod per request. Please link to the author instead of uploading files. For problems that also occur without mods, [report a clean Story Mode test](STORY_MODE.md#test-a-mission-or-activity).
+
+## Compatibility tracker
+
+These are the limits of the tests recorded in the [installation guide](#import-and-enable-mods). Some observations predate 1.1.0. A combined test only covers the named setup. A successful import does not verify gameplay.
+
+| Mod | Evidence | What still needs checking | Requests |
+| --- | --- | --- | --- |
+| MVGA 2.65 | Played in VR | Visual effects on other setups | [Search](https://github.com/LVL-VR/GTAVXR/issues?q=is%3Aissue%20%22Mod%20Wishlist%22%20%22MVGA%22) |
+| Open World Interiors 0.2 | Interior entry tested in VR | Camera position after exit | [Search](https://github.com/LVL-VR/GTAVXR/issues?q=is%3Aissue%20%22Mod%20Wishlist%22%20%22Open%20World%20Interiors%22) |
+| World of Variety 10.1 | Played with WoV Plus and V4EVER | Individual options in isolation | [Search](https://github.com/LVL-VR/GTAVXR/issues?q=is%3Aissue%20%22Mod%20Wishlist%22%20%22World%20of%20Variety%22) |
+| World of Variety Plus 2026 1.5 | Played in the combined profile | Changes from this add-on alone | [Search](https://github.com/LVL-VR/GTAVXR/issues?q=is%3Aissue%20%22Mod%20Wishlist%22%20%22World%20of%20Variety%20Plus%22) |
+| V4EVER 1.2 Legacy | Played in the combined profile | Standalone play and other combinations | [Search](https://github.com/LVL-VR/GTAVXR/issues?q=is%3Aissue%20%22Mod%20Wishlist%22%20%22V4EVER%22) |
+| No Umbrellas | Prepared offline as a WoV option | Rain behavior in VR | [Search](https://github.com/LVL-VR/GTAVXR/issues?q=is%3Aissue%20%22Mod%20Wishlist%22%20%22No%20Umbrellas%22) |
+| NaturalVision Evolved | Some files excluded on import | Effects and visual parity | [Search](https://github.com/LVL-VR/GTAVXR/issues?q=is%3Aissue%20%22Mod%20Wishlist%22%20%22NaturalVision%22) |
+| DriveV 7.5 Legacy | Limited handling data import | Traction, suspension and acceleration are outside this import path | [Search](https://github.com/LVL-VR/GTAVXR/issues?q=is%3Aissue%20%22Mod%20Wishlist%22%20%22DriveV%22) |
+
+[Browse the wishlist](https://github.com/LVL-VR/GTAVXR/issues?q=is%3Aissue%20in%3Atitle%20%22Mod%20Wishlist%22%20sort%3Areactions-%2B1-desc) · [Request a missing mod](https://github.com/LVL-VR/GTAVXR/issues/new?template=mod-wishlist.yml) · [Back to installation](#import-and-enable-mods)
