@@ -11,7 +11,6 @@ enum TrainerAction
     TrainerGiveMaxAmmo,
     TrainerRepairVehicle,
     TrainerCleanVehicle,
-    TrainerOpenLegacy,
     TrainerActionCount
 };
 static const uint64_t SourceHostTrainerAction = UINT64_C(0xfffffffffffff401);

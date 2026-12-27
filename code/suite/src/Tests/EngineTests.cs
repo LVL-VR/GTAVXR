@@ -73,6 +73,7 @@ namespace GtavxrSuite {
             t("an update to another release stopped at any phase: its verified journal is kept aside and this installer migrates everything; newer, foreign, corrupt or changed journals stop intact",()=>ReleaseLifecycleTests.InterruptedOtherRelease(Path.Combine(fresh,"interrupted-other")));
             t("check files covers the game folder and runtime: restores and verifies, names a damaged stored copy, reports held files and no space, never a partial OK; retry finishes",()=>ReleaseLifecycleTests.RepairBoth(Path.Combine(fresh,"repair-both")));
             t("an update that stopped after deleting a retired record hands its work over durably: valid exclusive blob retired, altered one kept and reported, shared ones kept, through every interruption",()=>ReleaseLifecycleTests.MigrationHandover(Path.Combine(fresh,"migration-handover")));
+            t("a profile deleted, changed or created while an update waits never blocks the update or the removal",()=>ReleaseLifecycleTests.ProfilesDuringUpdate(Path.Combine(fresh,"profiles-during-update")));
             t("a foreign or invalid update handover stops the update and stays intact",()=>ReleaseLifecycleTests.ForeignHandover(Path.Combine(fresh,"foreign-handover")));
             t("check files refuses a runtime folder linked outside the library and writes nothing through it",()=>ReleaseLifecycleTests.RepairJunction(Path.Combine(fresh,"repair-junction")));
             t("check files with a correct EXE and a null, empty, partial or repeated runtime record is incomplete and names every missing file",()=>ReleaseLifecycleTests.RepairInventory(Path.Combine(fresh,"repair-inventory")));
@@ -118,7 +119,7 @@ namespace GtavxrSuite {
             t("version switch installs only the difference + MVGA args",()=>w.PlayBWithMvga());
             t("MVGA off removes its files",()=>w.PlayBWithoutMvga());
             t("foreign game file is never overwritten",()=>w.ForeignConflict());
-            t("an agent's play lease never stops the user's Play",()=>w.BusyLease());
+            t("a foreign lock does not block Play",()=>w.BusyLease());
             t("recover before launch restores normal GTA only",()=>w.RecoverBeforeLaunch());
             t("recover after a crash keeps the progress",()=>w.RecoverAfterLaunch());
             t("recovery uses original Documents after redirection and rejects a replacement directory",()=>
@@ -483,19 +484,18 @@ namespace GtavxrSuite {
                 File.Delete(p);
             }
             public void BusyLease(){
-                Directory.CreateDirectory(Path.Combine(env.DevRepo,"work"));File.WriteAllText(Path.Combine(env.DevRepo,"work","AGENT_LEASE.json"),"{\"schema\":\"gtavxr-agent-lease-v1\"}");
-                string locks=Path.Combine(env.DevRepo,"local-cache","agent-locks");Directory.CreateDirectory(locks);
-                string lease=Path.Combine(locks,"play-runtime.lease");
-                File.WriteAllText(lease,"{\"agent\":\"claude\",\"resource\":\"play-runtime\",\"purpose\":\"Build156\",\"acquired_utc\":\"x\",\"host_pid\":1,\"machine\":\"m\"}");
+                Directory.CreateDirectory(Path.Combine(env.DevRepo,"work"));File.WriteAllText(Path.Combine(env.DevRepo,"work","status.json"),"{\"schema\":\"fixture-v1\"}");
+                string locks=Path.Combine(env.DevRepo,"local-cache","locks");Directory.CreateDirectory(locks);
+                string lease=Path.Combine(locks,"external.lock");
+                File.WriteAllText(lease,"{\"owner\":\"external\",\"resource\":\"fixture\"}");
                 string foreign=File.ReadAllText(lease);
                 var busy=new PlaySession(env).Play(a.id,null);
-                Check(busy.result=="played"&&busy.phase=="CLOSED","the user plays while an agent holds play-runtime");
-                Check(busy.lease_held_by=="claude: Build156"&&!busy.lease,"the agent's lease is only noted");
+                Check(busy.result=="played"&&busy.phase=="CLOSED","Play works alongside a foreign lock");
                 Check(File.ReadAllText(lease)==foreign,"foreign lease untouched");
                 File.Delete(lease);
                 var r=new PlaySession(env).Play(a.id,null);
-                Check((string)Report(r)["lease_agent"]=="suite","suite held play-runtime while playing");
-                Check(!File.Exists(lease),"suite released its lease");
+                Check(r.result=="played"&&!File.Exists(lease),"the Suite takes no reservation of its own");
+                Check(Directory.GetFiles(locks).Length==0,"nothing written beside the foreign lock");
             }
             public void RecoverBeforeLaunch(){
                 string before=Sig(Normal()),vrBefore=NormalVr();
@@ -505,7 +505,6 @@ namespace GtavxrSuite {
                 Check(threw,"start failure surfaces");
                 Check(Sig(Normal())==before&&NormalVr()==vrBefore,"normal GTA restored at once");
                 Check(new PlaySession(env).Unfinished().Count==0,"nothing left unfinished");
-                Check(!File.Exists(Path.Combine(env.DevRepo,"local-cache","agent-locks","play-runtime.lease")),"lease released");
             }
             public void RecoverAfterLaunch(bool interruptedBeforeReceipt=false,bool noChanges=false,bool missingProfile=false,bool redirectDocuments=false){
                 string before=Sig(Normal()),vrBefore=NormalVr();
@@ -575,7 +574,6 @@ namespace GtavxrSuite {
                 }else{
                     var save=SaveInfo.Latest(lib.UserDir(a.id));Check(save!=null&&save.mission=="Tras corte","crash-time progress kept");
                 }
-                Check(!File.Exists(Path.Combine(env.DevRepo,"local-cache","agent-locks","play-runtime.lease")),"own lease released by recover");
             }
             // Store-game mods in the game folder never block Play. What GTAVXR's EXE would load and cannot run waits aside while it plays
             // and goes back afterwards; the game's own files, harmless files and folders stay where they are.
@@ -701,7 +699,7 @@ namespace GtavxrSuite {
                 Check(threw&&!Directory.Exists(SafeFs.Under(game,"scripts"))&&File.Exists(SafeFs.Under(game,"ScriptHookVDotNet3.dll"))&&new PlaySession(env).Unfinished().Count==0,"no scripts/ left when the player had none");
                 foreach(string n in new[]{"ScriptHookVDotNet3.dll","ScriptHookVDotNet.asi"})File.Delete(SafeFs.Under(game,n));
             }
-            // 2.4.4: ScriptHookV .asi mods (user 2026-11-04 "adelante con los .asi y los mods shvdn que llaman a scripthookv.dll"): the
+            // Verify import isolation for ScriptHookV mods. The
             // Suite's copy imports GTAVXRHost.dll; a script host session puts the mod in the game folder beside the player's files, keeps
             // what it wrote in the profile and takes it out after, also after a crash; conflicts are listed before Play.
             public void AsiModPlay(){
@@ -992,7 +990,6 @@ namespace GtavxrSuite {
 
             public void ImportRelease(){
                 // Fixture repository release in the launcher format.
-                Directory.CreateDirectory(Path.Combine(env.DevRepo,"work"));File.WriteAllText(Path.Combine(env.DevRepo,"work","AGENT_LEASE.json"),"{}");
                 string rel=Path.Combine(env.DevRepo,"local-cache","play","releases","native-xr-build155-mvga265-v1");Directory.CreateDirectory(Path.Combine(rel,"trial-profile"));
                 Func<string,string,Dictionary<string,object>> pay=(relative,text)=>{string p=Path.Combine(rel,"src",relative.Replace('\\','_'));Directory.CreateDirectory(Path.GetDirectoryName(p));File.WriteAllText(p,text);return new Dictionary<string,object>{{"bytes",new FileInfo(p).Length},{"source",p},{"sha256",SafeFs.Hash(p)},{"original",""},{"relative",relative}};};
                 var payloads=new List<object>{pay("GTAVXR_SourceBaseline.exe","exe"),pay("common\\data\\a.txt","a"),pay("gtavxr_mvga147\\common\\x.xml","mv")};
@@ -1133,6 +1130,10 @@ namespace GtavxrSuite {
                 Check(plan.SettingsXml["PedVarietyMultiplier"]=="2.000000","variety option");
                 string key=cs.Key(plan,v3);
                 Check(cs.Key(cs.Plan(c,srcs),v3)==key,"same choice, same key");
+                // OpenIV or a file check rewrites the game's own archive: what was merged from the old one is not reused.
+                string update=SafeFs.Under(env.GameDir,"update/update.rpf");var stamp=File.GetLastWriteTimeUtc(update);
+                File.SetLastWriteTimeUtc(update,stamp.AddMinutes(5));Check(cs.Key(cs.Plan(c,srcs),v3)!=key,"changed game archive, another key");
+                File.SetLastWriteTimeUtc(update,stamp);Check(cs.Key(cs.Plan(c,srcs),v3)==key,"the same archive again, the same key");
                 // A version whose EXE reads pedpersonality as XML gets its own build (its merge is served; elsewhere refused).
                 var psoXml=v3.pso_xml;v3.pso_xml=new List<string>{"CPedModelInfo__PersonalityDataList"};
                 Check(cs.Key(cs.Plan(c,srcs),v3)!=key,"pso_xml in the key");v3.pso_xml=psoXml;
@@ -1161,6 +1162,20 @@ namespace GtavxrSuite {
                 Check(((string)rep["settings_seen"]).Contains("<PedVarietyMultiplier value=\"2.000000\" />"),"variety in the profile's settings.xml");
                 string inGame=Path.Combine(env.GameDir,"gtavxr_content","suite","dlcpacks","v4evermod","dlc.rpf");var pf=built.files[1];
                 Check(File.Exists(inGame)&&(File.GetAttributes(inGame)&FileAttributes.ReadOnly)!=0,"content file in the game, protected like the stored one");
+                // A newer GTAVXR whose build of the same mods has other files: nothing of the older one stays in the game.
+                var v4x=lib.Version("166");v4x.id="167";v4x.build="167";v4x.pso_xml=new List<string>{"CPedModelInfo__PersonalityDataList"};lib.SaveVersion(v4x);
+                string newer=cs.Key(cs.Plan(c,srcs),v4x);
+                lib.SaveMod(new ModManifest{id="content-built-"+newer.Substring(0,16).ToLowerInvariant(),name=built.name,version=newer.Substring(0,8),category="map",added_utc=DateTime.UtcNow.ToString("o"),
+                    loadable=true,kind="content-native",family="content-built",built_key=newer,args=built.args,
+                    files=new List<FileRef>{Put(Path.Combine(root,"src"),"gtavxr_content/suite/manifest.txt","GTAVXR_CONTENT 1 newer\n"),Put(Path.Combine(root,"src"),"gtavxr_content/suite/common/data/gameconfig.xml","<newer/>")}});
+                c=lib.Profile(c.id);c.version="167";lib.SaveProfile(c);
+                Check(new PlaySession(env).Play(c.id,null).result=="played","update with content mods plays");
+                string contentRoot=Path.Combine(env.GameDir,"gtavxr_content");
+                var there=Directory.GetFiles(contentRoot,"*",SearchOption.AllDirectories).Select(x=>x.Substring(contentRoot.Length+1).Replace('\\','/')).OrderBy(x=>x,StringComparer.Ordinal).ToList();
+                Check(there.SequenceEqual(new[]{"suite/common/data/gameconfig.xml","suite/manifest.txt"}),"only the newer content in the game, got "+String.Join(",",there));
+                Check(File.ReadAllText(Path.Combine(contentRoot,"suite","manifest.txt")).Contains("newer"),"the newer manifest");
+                c=lib.Profile(c.id);c.version="166";lib.SaveProfile(c);
+                Check(new PlaySession(env).Play(c.id,null).result=="played"&&File.Exists(inGame)&&!File.Exists(Path.Combine(contentRoot,"suite","common","data","gameconfig.xml")),"and back, the same way");
                 // Mods off: the content profile leaves the game and the stored files stay protected.
                 c=lib.Profile(c.id);c.mods.Clear();lib.SaveProfile(c);
                 var r2=new PlaySession(env).Play(c.id,null);
@@ -1191,12 +1206,10 @@ namespace GtavxrSuite {
             string vrFile=Environment.GetEnvironmentVariable("GTAVXR_VR_SETTINGS");if(String.IsNullOrEmpty(vrFile))vrFile=env.LegacySettingsPath;
             string loader=Environment.GetEnvironmentVariable("GTAVXR_LOADER_PATH");
             string save=Directory.GetFiles(env.UserDataDir,"SGTA5*",SearchOption.AllDirectories).Select(f=>SaveInfo.Read(f)).Where(s=>s!=null).Select(s=>File.ReadAllBytes(s.file)).Select(b=>Encoding.Unicode.GetString(b,4,0x200).Split('\0')[0]).FirstOrDefault()??"";
-            string leaseFile=Path.Combine(env.DevRepo,"local-cache","agent-locks","play-runtime.lease");string leaseAgent="";
-            if(File.Exists(leaseFile)){var l=Json.Read<Dictionary<string,object>>(leaseFile);leaseAgent=l["agent"] as string;}
             var rep=new Dictionary<string,object>{{"save_seen",save},{"vr_seen",File.Exists(vrFile)?File.ReadAllText(vrFile):""},
                 {"settings_seen",File.ReadAllText(Path.Combine(env.UserDataDir,"settings.xml"))},{"user_play",Environment.GetEnvironmentVariable("GTAVXR_USER_PLAY")},
                 {"session_dir",session},{"bridge",Environment.GetEnvironmentVariable("GTAVXR_BRIDGE_PATH")},{"layer",Environment.GetEnvironmentVariable("DISABLE_XR_APILAYER_fixture")},
-                {"args",String.Join(" ",args)},{"lease_agent",leaseAgent},{"rpf",SafeFs.Hash(Path.Combine(env.GameDir,"update","update.rpf"))},
+                {"args",String.Join(" ",args)},{"rpf",SafeFs.Hash(Path.Combine(env.GameDir,"update","update.rpf"))},
                 {"mvga_seen",File.Exists(Path.Combine(env.GameDir,"gtavxr_mvga147","common","data","timecycle.xml"))?"1":"0"},
                 {"sessions_root",sroot},{"vr_settings",Environment.GetEnvironmentVariable("GTAVXR_VR_SETTINGS")},{"loader",loader},
                 {"loader_seen",!String.IsNullOrEmpty(loader)&&File.Exists(loader)?File.ReadAllText(loader):""},{"xr_json",Environment.GetEnvironmentVariable("XR_RUNTIME_JSON")},

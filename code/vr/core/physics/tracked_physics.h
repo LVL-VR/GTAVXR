@@ -114,7 +114,7 @@ class Contact
                                    sub(s.rootPosition, previous_.rootPosition));
             c.roomVelocity = mul(relative, 1 / physicalDt);
             out.targetVelocity = mul(relative, 1 / s.simDt);
-            // build158 G: the tracking glitch filter (60 m/s, kept by the user) instead of 12 m/s of ours: a hand swung faster
+            // build158 G: the tracking glitch filter (60 m/s) replaces the former 12 m/s threshold: a hand swung faster
             // than 12 m/s reset its contacts and could drop a held object mid-swing
             if (!finite(c.roomVelocity) || !finite(out.targetVelocity) ||
                 norm(c.roomVelocity) > gx_motion::GLITCH)

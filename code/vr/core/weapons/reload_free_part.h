@@ -1,6 +1,6 @@
 #pragma once
  
-// al soltar el grip y la A, ya este tambor ya no se mueva, se queda en la posicion donde estaba"). Shared by the swing-out
+// Hinge motion shared by the swing-out
 // revolvers and the break actions (flare gun, Marksman, Gadget, compact launchers). Replaces the 158 wrist-flick thresholds.
 // Reference (H3VR wiki, Classic Controls / revolver pages): a button releases the cylinder; a sharp wrist snap or a push closes.
 // While released the part is a 1-DOF body on its hinge, in the gun frame:

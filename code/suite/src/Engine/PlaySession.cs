@@ -38,8 +38,6 @@ namespace GtavxrSuite {
         public ChildIdentity game {get;set;}
         public bool launch_attempted {get;set;}
         public string launch_staging_sha256 {get;set;}
-        public bool lease {get;set;}
-        public string lease_held_by {get;set;}  // an AI agent held play-runtime: the user played anyway (leases limit agents, never the user)
         public bool collector {get;set;}
         public string started_utc {get;set;}
         public string launched_utc {get;set;}
@@ -273,15 +271,7 @@ namespace GtavxrSuite {
                 Json.Atomic(SafeFs.Under(SessionDir(r.id),"game-before.json"),TestFlight.Take(env.GameDir,st));
                 r.test=true;r.prev_version=st==null?null:st.version;r.prev_mods=st==null||st.mods==null?new List<string>():new List<string>(st.mods);Save(r);
             }
-            PlayLease lease=null;
             try{
-                // Development host: hold play-runtime so agents know the user is playing. If an agent holds it, the user
-                // plays anyway: its lease is left untouched and only noted in the session.
-                if(env.DevHost){
-                    try{lease=PlayLease.Acquire(env.DevRepo,r.id,"GTAVXR Suite: "+p.name+" ("+v.Label()+")");r.lease=true;}
-                    catch(LeaseBusyException e){r.lease_held_by=e.Holder.agent+": "+e.Holder.purpose;}
-                    Save(r);
-                }
                 Step(progress,"game",0,0);
                 // Script mods never go through the game layer: their files are placed in scripts/ for this session only.
                 layer.Apply(v,mods.Where(m=>m.kind!="script").ToList(),(what,d,t)=>Step(progress,"game",d,t),!v.embedded_release);
@@ -324,21 +314,16 @@ namespace GtavxrSuite {
                 Advance(r,"RESTORED");
                 if(r.test){Step(progress,"revert",0,0);Revert(r);Advance(r,"REVERTED");}
                 SessionOutcome.Apply(r,SessionDir(r.id));HeadsetReport.Read(r,SessionDir(r.id));r.ended_utc=DateTime.UtcNow.ToString("o");
-                if(lease!=null){lease.Dispose();lease=null;}
                 CloseRecord(r);
                 return r;
             }catch(Exception e){
                 r.error=e.GetType().Name+": "+e.Message;Save(r);
                 // Before the game started nothing of the profile can have changed: put GTA back now.
                 if(Rank(r.phase)<Rank("LAUNCHED")&&!r.launch_attempted&&!GameRunning()){
-                    try{if(Rank(r.phase)>=Rank("USER_SAVED"))RestoreRetail(r);if(r.swapped)SwapOut(r);PutBack(r);if(r.test)Revert(r);r.result="cancelled";r.ended_utc=DateTime.UtcNow.ToString("o");
-                        if(lease!=null){lease.Dispose();lease=null;}CloseRecord(r);}
+                    try{if(Rank(r.phase)>=Rank("USER_SAVED"))RestoreRetail(r);if(r.swapped)SwapOut(r);PutBack(r);if(r.test)Revert(r);r.result="cancelled";r.ended_utc=DateTime.UtcNow.ToString("o");CloseRecord(r);}
                     catch(Exception inner){r.error+=" | restore: "+inner.Message;Save(r);}
                 }
                 throw;
-            }finally{
-                // A lease left by an unfinished session is released by Recover(), never silently here.
-                if(lease!=null&&r.phase=="CLOSED")lease.Dispose();
             }
         }
 
@@ -635,7 +620,7 @@ namespace GtavxrSuite {
         }
 
         // The game is done when its process ends. A game that already wrote out-<pid> (saves done, ExitProcess next) but stays alive
-        // for ExitGraceMs is stuck in its own exit (worn sessions 2026-10-20 needed Task Manager every time): its thread stacks are
+        // for ExitGraceMs is stuck in its own exit: its thread stacks are
         // kept and that exact process is ended. Without out-<pid> nothing is ended here (saves may still be running): the
         // "Forzar cierre" button stays the way out.
         private void WaitForGame(SessionRecord r,Process child,string exitFile,StartupTimeline startup){
@@ -1075,7 +1060,6 @@ namespace GtavxrSuite {
                         if(r.test&&Rank(r.phase)<Rank("REVERTED")){Revert(r);Advance(r,"REVERTED");}
                         r.result=r.result??"played";HeadsetReport.Read(r,SessionDir(r.id));
                     }
-                    if(r.lease&&env.DevHost)PlayLease.ReleaseOwn(env.DevRepo,r.id);
                     r.ended_utc=r.ended_utc??DateTime.UtcNow.ToString("o");
                     CloseRecord(r);
                     if(r.result=="recovered-profile")recovered.Add(SafeFs.Under(SessionDir(r.id),"recovered-profile"));

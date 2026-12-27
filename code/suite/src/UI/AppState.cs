@@ -17,7 +17,6 @@ namespace GtavxrSuite {
         public List<VersionManifest> Versions=new List<VersionManifest>();
         public List<ModManifest> Mods=new List<ModManifest>();
         public GameState Installed;
-        public LeaseHolder Lease;
         public bool StreamerRunning,GameFound,Recovery;
         public string RuntimeName;      // the OpenXR runtime a Play would use now (null = none usable)
         public XrRuntime Runtime;       // 2.4.0: that runtime as resolved from the player's choice
@@ -38,7 +37,6 @@ namespace GtavxrSuite {
                 RuntimeName=Runtime.error==null?Runtime.name:null;
                 RuntimeUp=RuntimeName==null?(bool?)false:XrRuntimes.Running(RuntimeName);
                 StreamerRunning=RuntimeUp==true;
-                Lease=Env.DevHost?PlayLease.Holder(Env.DevRepo):null;
                 try{Recovery=Session.Unfinished().Count>0||new GameLayer(Env).Pending;}catch(Exception){Recovery=true;}
             }
             if(Settings.selected_profile==null||!Visible().Any(p=>p.id==Settings.selected_profile)){

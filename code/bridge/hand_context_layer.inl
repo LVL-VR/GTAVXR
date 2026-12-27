@@ -34,7 +34,7 @@ bool hand_context_layer(XrCompositionLayerQuad&q,unsigned hand){
         q.space=head_space;q.pose.orientation={0,0,0,1};q.pose.position={0,r.priority<118?-.13f:r.priority<120?.185f:.27f,-1.f};
         const float width116=r.priority%2?.79f:.64f;q.size={width116,width116*float(r.height)/r.width};
     }
-    if(frame<=5||frame%120==0)log("HAND_UI frame="+std::to_string(frame)+" generation="+std::to_string(generation)+
+    if(frame<=5)log("HAND_UI frame="+std::to_string(frame)+" generation="+std::to_string(generation)+
         " hand="+std::to_string(hand)+" id="+std::to_string(r.id)+" route="+std::to_string(r.route));
     return true;
 }

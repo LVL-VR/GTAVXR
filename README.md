@@ -10,14 +10,16 @@ Play GTA V Legacy Story Mode in VR with native stereoscopic rendering, six-degre
 
 [New in 1.1.0](CHANGELOG.md#110) · [Subtitles](docs/VR_MENU.md#subtitles) · [Driving and phone](docs/VR_CONTROLS.md#driving-with-the-phone) · [Local screenshots](docs/TROUBLESHOOTING.md#capture-both-eyes)
 
-**The Christmas Update** · Meet [iFruit XR](docs/VR_MENU.md), try [Learn to play](docs/VR_MENU.md#learn-to-play) and leave tracks in the snow with **Cheat Menu → Weather Options → Snow On Terrain**.
+**1.1.1** · [Map streaming, update recovery and VR control fixes](CHANGELOG.md#111). [Check what was tested](docs/COMPATIBILITY.md#what-was-tested-for-111).
+
+**1.1.0 · The Christmas Update** · Meet [iFruit XR](docs/VR_MENU.md), try [Learn to play](docs/VR_MENU.md#learn-to-play) and leave tracks in the snow with **Cheat Menu → Weather Options → Snow On Terrain**.
 
 ## Start here
 
-- **First installation.** Use the GTA V Legacy folder containing **GTA5.exe**. Install from the Suite, select the OpenXR runtime for your connection, and choose a Story save. Start a new story, or choose an existing save such as **Franklin and Lamar**. [Installation](docs/INSTALLATION.md) · [First session](docs/FIRST_SESSION.md)
-- **Updating.** Open the new launcher with your existing Suite library and use **Update GTAVXR**. Your profile, saves and settings are available from that library. [Update and keep your data](docs/INSTALLATION.md#update-and-keep-your-data)
+- **First installation.** Use your own licensed copy of **GTA V Legacy 1.0.3889.0**. Select the folder containing **GTA5.exe**. Install from the Suite, select the OpenXR runtime for your connection, and choose a Story save. Start a new story, or choose an existing save such as **Franklin and Lamar**. [Installation](docs/INSTALLATION.md) · [First session](docs/FIRST_SESSION.md)
+- **Updating.** Close GTA. Download **GTAVXR.exe** from the latest release, close the old Suite and run the new EXE as administrator. Open your existing library and select **Update GTAVXR**. Your profile, saves and settings are available from that library. [Update and keep your data](docs/INSTALLATION.md#update-and-keep-your-data)
 - **Open the VR menu.** With SteamVR, center both sticks, click **L3 + R3** and release both. **F9** is the default keyboard shortcut for SteamVR. With other runtimes, use **Menu** on the left controller. [Menu controls](docs/VR_CONTROLS.md#open-the-vr-menu-and-recenter)
-- **Story Mode workarounds.** With the GTA window focused, **F10** switches between VR and flatscreen. Use it for a mission step that needs standard controls. Version 1.1.0 includes the automatic first North Yankton switch to Trevor; the manual fallback remains available. The first-session guide walks through that step and explains how to close the game from the Suite. [First session](docs/FIRST_SESSION.md)
+- **Story Mode workarounds.** With the GTA window focused, **F10** switches between VR and flatscreen. Use it for a mission step that needs standard controls. Version 1.1.0 and later include the automatic first North Yankton switch to Trevor; the manual fallback remains available. The first-session guide walks through that step and explains how to close the game from the Suite. [First session](docs/FIRST_SESSION.md)
 
 ## Guides
 

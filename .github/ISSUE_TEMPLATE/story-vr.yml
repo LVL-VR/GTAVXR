@@ -23,7 +23,7 @@ body:
   id: setup
   attributes:
     label: GTAVXR version, Legacy build and store, headset, controllers and runtime
-    placeholder: 1.1.0, Legacy 3889 Steam, Quest 3, Touch Plus, VDXR
+    placeholder: 1.1.1, Legacy 3889 Steam, Quest 3, Touch Plus, VDXR
   validations:
     required: true
 - type: textarea

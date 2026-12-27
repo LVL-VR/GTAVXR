@@ -409,7 +409,7 @@ class Machine
                                     e = EV_CLOSE;
                             }
                         }
-                        // build154 (user: "giro de tambor"): the fully swung-out cylinder turned by the hand, one click per chamber
+                        // build154: the fully swung-out cylinder turned by the hand, one click per chamber
                         if (heldCyl_ && !closed_ && open01_ >= .9)
                         {
                             const double s = i.spin / STEP();

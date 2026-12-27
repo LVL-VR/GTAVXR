@@ -25,8 +25,6 @@ inline Section pageSection(Origin origin,const char*route,Section fallback=Gener
  if(routeIs(route,"MISCOPS"))return MiscTab;
  if(routeIs(route,"CREDITSSUB"))return CreditsTab;
  if(origin==Settings&&routeIs(route,"SETTINGS"))return SettingsRoot;
- if(origin==Settings&&routeStarts(route,"SETTINGS_THEMES"))return ThemeEditor;
- if(origin==Settings&&routeStarts(route,"SETTINGS_COLOURS"))return ColourEditor;
  if(origin!=Player)return fallback; // Shared selectors retain their caller's scope.
  if(routeIs(route,"SPSTATMANAGER"))return BasicStatsCharacters;
  if(routeStarts(route,"SPSTATMANAGER"))return BasicStats;

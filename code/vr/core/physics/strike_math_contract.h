@@ -1,7 +1,7 @@
 #pragma once
-// Build141 B1/B2 CONTRACT (frozen by Claude before delegation; implementation lives in strike_math.h).
+// Melee contract implemented in strike_math.h.
 // PLANCK-like melee core: pure math/policy, VS2012-compatible, NO game/runtime state, NO PLANCK/HIGGS code
-// (behavioural reference only). Units: metres, seconds, m/s, rad/s; world space = the engine world space the
+// (behavioural reference only). Units are metres, seconds, m/s and rad/s in world space.
  
 #include "physics_contact.h"
 namespace gx_strike_math

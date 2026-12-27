@@ -1,6 +1,6 @@
 # Install, update, or remove GTAVXR
 
-Use **GTA V Legacy 1.0.3889.0** on 64-bit Windows. Download **GTAVXR.exe** from the official Releases page. One Suite handles setup, profiles, maintenance, and launch. [Download GTAVXR](https://github.com/LVL-VR/GTAVXR/releases/latest) · [Check compatibility](COMPATIBILITY.md)
+You need your own licensed copy of **GTA V Legacy 1.0.3889.0** on 64-bit Windows. Download **GTAVXR.exe** from the official Releases page. One Suite handles setup, profiles, maintenance, and launch. [Download GTAVXR](https://github.com/LVL-VR/GTAVXR/releases/latest) · [Check compatibility](COMPATIBILITY.md)
 
 | What you want to do | Where to start |
 | --- | --- |
@@ -23,7 +23,7 @@ Use **GTA V Legacy 1.0.3889.0** on 64-bit Windows. Download **GTAVXR.exe** from 
    - **From 1.0.0:** this version has no update button. Download **GTAVXR.exe** from the release's **Assets** on the Releases page, then close the old Suite.
    - **From 1.0.2 or later:** use **Settings → Check for updates → Open release** and download **GTAVXR.exe** from **Assets**. When the Suite offers **Verify download**, select the downloaded EXE to check its size and SHA-256. Then close the old Suite.
 2. Run the new EXE as administrator for the update, using the same Windows account. Open the existing library. If it was moved, the Suite asks for it when it opens: choose **Yes** and select the library folder containing its settings. If two libraries contain different progress, review both and import the missing profiles when prompted.
-3. Select **Update GTAVXR** and wait for it to finish. The Suite upgrades eligible older profiles in place and keeps their saves, settings and imported mods. It checks mod compatibility for the new version when preparing to play. If recovery is offered after an interruption, finish **Fix now** before retrying the update. If an earlier update to another version stopped half way, the new Suite finishes it, including the old files it still had to remove, and keeps the old update record in the library's **reports** folder. A stored file of an old version that no longer matches its record is moved to **reports\damaged-store** and reported in the message at the end, never deleted. If that record belongs to a newer version, open that newer launcher instead.
+3. Select **Update GTAVXR** and wait for it to finish. The Suite upgrades eligible older profiles in place and keeps their saves, settings and imported mods. It checks mod compatibility for the new version when preparing to play. If recovery is offered after an interruption, finish **Fix now** before retrying the update. If an earlier update to another version stopped halfway, the new Suite finishes it, including the old files it still had to remove, and keeps the old update record in the library's **reports** folder. A stored file of an old version that no longer matches its record is moved to **reports\damaged-store** and reported in the message at the end, never deleted. If that record belongs to a newer version, open that newer launcher instead.
 4. Reopen the new launcher normally. Verify your profile and selected save before launching.
 
 What the update changes:
@@ -31,7 +31,7 @@ What the update changes:
 | Item | Where | What happens |
 | --- | --- | --- |
 | Installed launcher | **%LOCALAPPDATA%\Programs\GTAVXR\GTAVXR.exe**, opened by your Start menu and Desktop shortcuts | **Update GTAVXR** replaces it with the new version. |
-| Portable copies | Any earlier **GTAVXR.exe** you saved in another folder | Left as they are. Open **Settings → Previous portable copy**, choose **Replace** or **Remove copy**, then select that EXE. Only unchanged published GTAVXR launchers are accepted. |
+| Portable copies | Any earlier **GTAVXR.exe** you saved in another folder | Left as they are. Open **Settings → Previous portable copy**, choose **Replace** or **Remove copy**, then select that EXE. The Suite accepts only recognized launcher files with matching size and SHA-256. |
 | Library | The **Suite data** folder with profiles, VR saves, mods and settings | Kept and moved to the new version. |
 
 If the update stops at a file it did not create inside the library's **runtime** folder, it names that file and leaves it in place. Move the file out of the GTAVXR folder, for example to **Documents**, then select **Update GTAVXR** again. The update continues from where it stopped.
@@ -44,14 +44,23 @@ Close GTA and allow the Suite to finish restoring normal gameplay files. Open **
 
 ## Remove GTAVXR completely
 
-If the Suite reports an unfinished update, complete **Update GTAVXR** before using **Remove GTAVXR completely**. Keep the update records in the Suite library so the update can resume.
+If the Suite reports an unfinished update, select **Update GTAVXR** to resume it, even if you deleted or changed profiles since. You can also use **Remove GTAVXR completely** without finishing it. Before removing anything, the Suite checks the game files it installed.
 
-1. Close GTA and finish any **Fix now** recovery or pending update. If the game folder still needs administrator access, reopen the Suite as administrator.
+1. Close GTA. If the Suite offers **Fix now** for a session recovery, finish that recovery. You can leave the update unfinished. If the game folder still needs administrator access, reopen the Suite as administrator.
 2. In **Settings**, select **Remove GTAVXR completely**. Review the listed libraries and launchers. Confirm only when you are ready to delete the VR saves, profiles, settings, mod library, session files and backups, DLSS models you copied into the Suite's own **dlss** folder, and the installed launcher and shortcuts.
-3. Wait for the launcher to close and complete its cleanup. It keeps regular GTA saves and settings in **Documents → Rockstar Games → GTA V**, DLSS models in any other folder you chose, OFXR and its profiles, and files you downloaded or copied to unrelated folders. Portable launcher copies are not removed; use **Previous portable copy → Remove copy** before removal for each one you no longer want.
+   Before confirming, check the running launcher. Complete removal deletes it even if you opened a portable copy from Downloads. To keep that copy, cancel and start removal from the installed shortcut instead. Other portable copies outside the listed libraries are left in place.
+3. Wait for the Suite to close and finish cleanup. Regular GTA saves and settings in **Documents → Rockstar Games → GTA V**, DLSS models outside the Suite libraries, OFXR and its profiles are kept.
 4. To start over, download the current **GTAVXR.exe** again and follow [Install and play](#install-and-play). The initial profile can import regular GTA saves. Select **Start a new story** if you want a fresh campaign too.
 
 If you already deleted GTA, complete removal can still clean the Suite when it can verify the game is gone. Reconnect a missing drive if asked. If the Suite lists unfamiliar files or recovered player files, move the named files to a location you choose before retrying. Use **Uninstall** above when you want to retain VR progress.
+
+## Go back to an earlier version
+
+An earlier launcher does not install over a newer GTAVXR. To return to one:
+
+1. Copy your VR saves out of the library. In the Suite, open the **Save** tab, or copy the `user` folder of each profile. [Where saves are kept](SAVES.md)
+2. Follow [Remove GTAVXR completely](#remove-gtavxr-completely). It deletes profiles, VR saves, settings and imported mods.
+3. Open the earlier **GTAVXR.exe**, install, and import your saves and mods again.
 
 ## Repair and recover
 
@@ -65,4 +74,4 @@ If you already deleted GTA, complete removal can still clean the Suite when it c
 
 If the selected data folder is unavailable, reconnect its drive first if you want to keep using it. In the recovery question, choose **Yes** to locate an existing library, **No** to create a new library, or **Cancel** to exit without changes. Choose **No** only when you want an empty library in a new folder. The Suite records the previous location, rejects overlapping destinations and keeps existing game files and regular saves. It cannot restore deleted profiles or saves without a retained copy. Do not delete the location record to bypass the recovery screen. Complete installation/recovery checks before playing with the new library.
 
-The 1.1.0 launcher recognizes the public 1.0.0, 1.0.2 and 1.0.5 data formats. Open it against the same library and use **Update GTAVXR**; do not uninstall your library to update.
+The 1.1.1 launcher recognizes the public 1.0.0, 1.0.2, 1.0.5 and 1.1.0 data formats. Open it against the same library and use **Update GTAVXR**; do not uninstall your library to update.

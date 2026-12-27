@@ -1,8 +1,8 @@
 #pragma once
  
-// SEA COMO ESTA TODO AHORA EN LA ULTIMA VERSION"): the body view of each situation, FULL BODY / HANDS ONLY / MOTION CONTROLS
- 
-// show hands only, everything else the full body); quads are not bikes in that code, so their default is FULL BODY.
+// Body visibility is selected per situation. Bikes, planes and helicopters default to
+// hands only. Quads use the full-body default.
+
  
 namespace gx_body_situation
 {

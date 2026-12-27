@@ -84,8 +84,8 @@ namespace GtavxrSuite {
             foreach(var library in libraries){
                 var session=new PlaySession(library);
                 if(session.GameRunning())throw new InvalidOperationException("GAME_RUNNING");
-                if(new ReleaseMigration(library).Pending)
-                    throw new InvalidOperationException("REMOVE_UPDATE_PENDING");
+                // An update that stopped after writing the game files does not matter here: those files are checked below, one by
+                // one, and everything the update still had to tidy up is removed anyway.
                 if(session.Unfinished().Count!=0)throw new InvalidOperationException("RECOVERY_REQUIRED");
                 CheckRetainedPlayerFiles(library);
             }

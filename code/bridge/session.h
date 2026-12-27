@@ -25,9 +25,7 @@
 #include "bridge.h"
 #include "actions.h"
 #include "hands.h"
-#include "menu_bitmap.h"
-#include "menu_style_bitmap.h"
-#include "appearance_bridge.h"
+#include "overlay.h"
 #include "wrist.h"
 #include "scope_source_cache.h"
 #include "scope_source_api.h"
@@ -334,7 +332,7 @@ struct Session {
         for(const auto&hand:scopeEye)for(const auto&eye:hand)if(eye.acquired)return false;
         for(const auto&hand:handUiPanels)if(hand.eye.acquired)return false;
         return reason&&!strcmp(reason,"XR_TERMINAL")&&terminal&&!lost116&&!fault&&!begun&&!panelEye.acquired&&
-            !eyes[0].acquired&&!eyes[1].acquired&&!scopePanelEye.acquired&&!overlayEye.acquired&&
+            !eyes[0].acquired&&!eyes[1].acquired&&!scopePanelEye.acquired&&
             !nativeMenuPanel.eye.acquired&&!menu_hands_acquired()&&!wristEye.acquired&&!weaponHudEye.acquired&&!rightUiEye.acquired&&!elementUiEye.acquired&&!wantedUiPanel.eye.acquired;
     }
     void pose_receipt(bool rejected,bool renormalized) {
@@ -533,7 +531,6 @@ struct Session {
         if(lost116){begun=false;log("XR_LOSS teardown=destroy_only");}
         close_theatre(); // its views of the eye swapchain images go first
         close_eye_chain(); // 167-neural B2: before the swapchains it draws into
-        close_overlay();
         close_wrist();
         close_weapon_hud();
         close_hand_contexts();close_buttons_layer();close_fade_layer();close_native_ui();

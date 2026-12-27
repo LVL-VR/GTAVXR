@@ -1,5 +1,20 @@
 # GTAVXR changelog
 
+## 1.1.1
+
+Fixes for the published 1.1.0 release.
+
+- **Missing ground, walls and objects.** Using the VR menu made the game believe its graphics memory was full, a little more with every change on the panel, until it started removing pieces of the map. Refreshing the menu no longer inflates the game's graphics memory count. When a piece and its simpler version are both missing, the next version that can be shown takes their place until one of them loads. A piece whose load fails for a moment is asked for again; before, it stayed missing for the rest of the session.
+- **Updates that never finished.** The Suite can now resume interrupted updates after a profile was deleted, changed or created. You can also remove GTAVXR without finishing it first. When an update fails, the message says so instead of "Could not play".
+- **Updating with imported mods.** The Suite no longer mistakes an imported archive’s inspection report for an invalid mod record. A damaged mod record still stops the update to protect its files. The Suite now checks the size and modification time of common.rpf, update.rpf and update2.rpf when deciding whether to rebuild content mods.
+- **Cheat Menu.** The old menu no longer flashes while you move through the vehicles, and available vehicle photos stay on the panel. Models without a photo show **No preview**. Every page now has the design of iFruit XR, with its own drawing and icons. The old Cheat Menu color settings have been removed. You can still customize iFruit XR under **Interface → Color**.
+- **Snowballs.** With **Snow On Terrain** on, closing the whole hand at the ground now picks up a snowball. Before, a closed trigger could cancel the grab. The reach is also longer.
+- **Steering in cars.** Both hands turn one wheel. Turning past the stop and back to center no longer leaves a steering offset. Grabbing near the rim is easier and gives a short vibration.
+- **Left-hand snowball.** The left hand now uses its own palm position to place the snowball.
+- **Steering with Press once.** Your hand stays on the wheel when the headset loses the controller for a moment.
+- **Mission results.** Press X on the left controller when the mission results offer a breakdown. A button already held when the panel opens needs to be released first.
+- **Weapon flashlight.** A manually switched light can stay on when you lower the gun, run or reload on foot, including with a single weapon in your right hand.
+
 ## 1.1.0
 
 **The Christmas Update** · Changes since the published 1.0.5 release.

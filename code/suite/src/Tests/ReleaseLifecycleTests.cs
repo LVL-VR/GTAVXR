@@ -39,6 +39,9 @@ namespace GtavxrSuite {
             lib.SaveProfile(p1);lib.SaveProfile(p2);
             lib.SaveProfile(new Profile{id="dev",version="172",name="Dev"});
             lib.SaveMod(new ModManifest{id="retained-mod",archive=shared});
+            // What importing a plain archive leaves next to its record (Importers.ImportPlainArchive).
+            string inspection=SafeFs.Under(env.Dir("mods"),"retained-mod.inspection.json");
+            Json.Atomic(inspection,new Inspection());
             string profile=SafeFs.Under(lib.ProfileDir(p2.id),"profile.json");
             var extra=Json.Read<Dictionary<string,object>>(profile);
             extra["custom-setting"]="keep this";
@@ -61,8 +64,15 @@ namespace GtavxrSuite {
             catch(InvalidDataException) {}
             Check(File.Exists(runtime)&&lib.Version(old.id)!=null,"old files survive until target verified");
             layer.Apply(next,new List<ModManifest>(),null,false);
+            // A damaged mod record still stops the cleanup: its files could be deleted as unused.
+            string damaged=SafeFs.Under(env.Dir("mods"),"damaged.json");
+            Json.Atomic(damaged,new{schema="other",id="damaged"});
+            try{new ReleaseMigration(env).Finish(next);throw new Exception("a damaged mod record was accepted");}
+            catch(InvalidDataException error){Check(error.Message.Contains("damaged.json"),"only the damaged record stops the cleanup: "+error.Message);}
+            File.Delete(damaged);
             new ReleaseMigration(env).Finish(next);
             new ReleaseMigration(env).Finish(next);
+            Check(File.Exists(inspection)&&lib.Mods().Count==1,"the inspection of an imported mod stays and is not a mod");
             Check(lib.Profile(p1.id).version==next.id&&lib.Profile(p2.id).version==next.id&&lib.Profile("dev").version=="172",
                 "two public profiles migrate in place and internal profile stays");
             Check(lib.Profiles().Count==3&&SafeFs.Hash(save)==saveHash&&
@@ -84,7 +94,7 @@ namespace GtavxrSuite {
             for(int phase=0;phase<4;phase++)
                 for(int affected=0;affected<2;affected++)
                     InterruptedOtherRelease(Path.Combine(root,"phase"+phase+"-"+affected),phase,affected!=0);
-            foreach(string kind in new[]{"newer","folder","corrupt","profile"}) RejectedJournal(Path.Combine(root,"reject-"+kind),kind);
+            foreach(string kind in new[]{"newer","folder","corrupt"}) RejectedJournal(Path.Combine(root,"reject-"+kind),kind);
         }
 
         sealed class OtherRelease {
@@ -188,7 +198,7 @@ namespace GtavxrSuite {
             Check(!Directory.Exists(s.env.DataRoot)&&File.ReadAllText(s.foreign)=="player file",tag+": full removal still works");
         }
 
-        // 1.0.5 review (Codex): Finish of 1.0.4 had migrated the profiles, removed 1.0.2's runtime and deleted the 1.0.2
+        // 1.0.5 review: Finish of 1.0.4 had migrated the profiles, removed 1.0.2's runtime and deleted the 1.0.2
         // record, then stopped on an altered 1.0.2 blob; another 1.0.2 blob, valid and exclusive, was still to retire. The
         // 1.0.4 journal is the last record of those files. Resuming with this installer hands that work over durably, keeps
         // it through every interruption, retires the valid exclusive blob, keeps the altered one aside and reports it, and
@@ -287,7 +297,7 @@ namespace GtavxrSuite {
             string handover=SafeFs.Under(env.DataRoot,"release-migration-handover.json");
             foreach(var bad in new object[]{
                 new{from="gtavxr-1-0-4",game=SafeFs.Root(env.GameDir)+"-elsewhere",carried=new[]{new{id="gtavxr-1-0-2",embedded_release=true}}},
-                new{from="gtavxr-1-0-4",game=SafeFs.Root(env.GameDir),carried=new[]{new{id="gtavxr-1-1-1",embedded_release=true}}},
+                new{from="gtavxr-1-0-4",game=SafeFs.Root(env.GameDir),carried=new[]{new{id="gtavxr-1-2-1",embedded_release=true}}},
                 new{from="gtavxr-1-0-4",game=SafeFs.Root(env.GameDir),carried=new[]{new{id="gtavxr-1-0-2",embedded_release=false}}}}){
                 Json.Atomic(handover,bad);byte[] before=File.ReadAllBytes(handover);
                 try{new ReleaseMigration(env).ResolvePending(next.id,next.source_sha256);throw new Exception("accepted a foreign handover");}
@@ -296,21 +306,64 @@ namespace GtavxrSuite {
             }
         }
 
+        // A player got locked: an update stopped, a profile was deleted, and neither updating nor removing worked again.
+        // By the same installer or by a newer one, whatever happened to the profiles in between.
+        internal static void ProfilesDuringUpdate(string root) {
+            foreach(bool newer in new[]{false,true})
+                foreach(string way in new[]{"deleted","selected","changed","created","own","all","remove"})
+                    ProfilesDuringUpdate(Path.Combine(root,way+(newer?"-newer":"")),way,newer);
+        }
+        static void ProfilesDuringUpdate(string root,string way,bool newer) {
+            var s=Interrupted(root);string tag=way+(newer?" and a newer installer":"");
+            s.lib.SaveVersion(new VersionManifest{id="172",files=new List<FileRef>{s.next.files[1]}});
+            s.layer.Apply(s.v102,new List<ModManifest>(),null,false);
+            string damaged=SafeFs.Under(s.env.Dir("mods"),"damaged.json");Json.Atomic(damaged,new{schema="other",id="damaged"});
+            try{new ReleaseMigration(s.env).Finish(s.v102);throw new Exception("a damaged mod record was accepted");}
+            catch(InvalidDataException error){Check(error.Message.Contains("damaged.json")&&new ReleaseMigration(s.env).Pending,tag+": the first attempt stopped");}
+            File.Delete(damaged);
+            // What the player can do in the Suite while the update waits.
+            if(way=="deleted")s.lib.DeleteProfile(s.p1.id);
+            if(way=="selected")s.lib.DeleteProfile(s.p2.id);
+            if(way=="all"){s.lib.DeleteProfile(s.p1.id);s.lib.DeleteProfile(s.p2.id);}
+            if(way=="changed"||way=="own"){var p=s.lib.Profile(s.p1.id);p.version=way=="own"?"172":s.v100.id;s.lib.SaveProfile(p);}
+            if(way=="created")s.lib.SaveProfile(new Profile{id="fresh",version=s.v100.id,name="Fresh"});
+            if(way=="remove"){
+                string changed=SafeFs.Under(s.env.GameDir,s.v102.files[0].path),keep=File.ReadAllText(changed);
+                var place=new DataLocation(s.env.DataRoot);
+                File.SetAttributes(changed,FileAttributes.Normal);File.WriteAllText(changed,"edited by the player");
+                try{CompleteRemoval.RemoveData(s.env,place,CompleteRemoval.Libraries(s.env,place));throw new Exception("an edited game file was removed");}
+                catch(InvalidDataException){Check(File.ReadAllText(changed)=="edited by the player"&&Directory.Exists(s.env.DataRoot),tag+": game files are still checked before removing");}
+                File.WriteAllText(changed,keep);
+                CompleteRemoval.RemoveData(s.env,place,CompleteRemoval.Libraries(s.env,place));
+                Check(!Directory.Exists(s.env.DataRoot)&&!File.Exists(changed)&&File.ReadAllText(s.foreign)=="player file",tag+": removal works with an update half done");
+                return;
+            }
+            var to=newer?s.next:s.v102;var m=new ReleaseMigration(s.env);
+            m.ResolvePending(to.id,to.source_sha256);
+            if(newer)s.lib.SaveVersion(to);
+            string chosen=m.SelectProfile(to,s.p2.id);
+            Check(way=="all"?chosen==null:s.lib.Profile(chosen)!=null&&(way=="selected"?chosen==s.p1.id:chosen==s.p2.id),tag+": the profile to open exists: "+chosen);
+            m.Prepare(to,chosen);
+            if(newer)s.layer.Apply(to,new List<ModManifest>(),null,false);
+            m.Finish(to);
+            var after=s.lib.Profiles().ToDictionary(p=>p.id,p=>p.version);
+            Check(!m.Pending&&after.All(p=>p.Value==(way=="own"&&p.Key==s.p1.id?"172":to.id)),tag+": finished, every profile of a retired release moved, another version respected");
+            Check(after.Count==(way=="all"?0:way=="deleted"||way=="selected"?1:way=="created"?3:2),tag+": no profile created, lost or brought back");
+            Check(s.lib.Version(s.v100.id)==null&&s.lib.Version("172")!=null&&s.layer.Verify().Count==0,tag+": retired release gone, game verified");
+            if(after.ContainsKey(s.p2.id))Check(SafeFs.Hash(s.save)==s.saveHash&&File.ReadAllText(s.ini)==s.iniText,tag+": save and VR settings unchanged");
+        }
+
         static void RejectedJournal(string root,string kind) {
             var s=Interrupted(root);
             if(kind=="newer"){
-                var data=Json.Read<Dictionary<string,object>>(s.journal);data["target"]="gtavxr-1-1-1";Json.Atomic(s.journal,data);
+                var data=Json.Read<Dictionary<string,object>>(s.journal);data["target"]="gtavxr-1-2-1";Json.Atomic(s.journal,data);
             }else if(kind=="folder"){
                 var data=Json.Read<Dictionary<string,object>>(s.journal);data["game"]=s.env.GameDir+"-elsewhere";Json.Atomic(s.journal,data);
             }else if(kind=="corrupt")File.WriteAllText(s.journal,"{\"target\":");
-            else{
-                string record=SafeFs.Under(s.lib.ProfileDir(s.p2.id),"profile.json");
-                var data=Json.Read<Dictionary<string,object>>(record);data["version"]="172";Json.Atomic(record,data);
-            }
             byte[] before=File.ReadAllBytes(s.journal);
             try{new ReleaseMigration(s.env).ResolvePending(s.next.id,s.next.source_sha256);throw new Exception("accepted "+kind+" journal");}
-            catch(InvalidOperationException error){Check((kind=="newer"&&error.Message.Contains("1.1.1"))||(kind=="folder"&&error.Message.Contains("-elsewhere")),"stop for "+kind+": "+error.Message);}
-            catch(InvalidDataException error){Check(kind=="corrupt"||kind=="profile","data stop for "+kind+": "+error.Message);}
+            catch(InvalidOperationException error){Check((kind=="newer"&&error.Message.Contains("1.2.1"))||(kind=="folder"&&error.Message.Contains("-elsewhere")),"stop for "+kind+": "+error.Message);}
+            catch(InvalidDataException error){Check(kind=="corrupt","data stop for "+kind+": "+error.Message);}
             Check(File.ReadAllBytes(s.journal).SequenceEqual(before)&&!Directory.EnumerateFiles(s.env.Dir("reports"),"release-migration-*").Any(),
                   kind+": the journal stays exactly where it was");
         }
@@ -340,7 +393,7 @@ namespace GtavxrSuite {
             var none=CancellationNone();
             var ok=session.CheckFiles(none);
             Check(ok.Complete&&ok.repaired.Count==0&&ok.checkedFiles.Count==4&&ok.checkedFiles.Contains("runtime/repair-fixture/"+bridge.path),"all four files checked, game folder and runtime");
-            // Codex's counterexample: a wrong runtime DLL was reported as fine.
+            // Regression: a wrong runtime DLL was reported as fine.
             File.WriteAllText(bridgePath,"wrong-bridge");
             File.Delete(gamePath);
             var fixedBoth=session.CheckFiles(none);
@@ -601,6 +654,7 @@ namespace GtavxrSuite {
             string fixture=Path.GetFileName(root).ToUpperInvariant();
             string source;
             switch(fixture){
+                case "FIXTURE-PUBLIC-110":source=EmbeddedRelease.Release110Id;break;
                 case "FIXTURE-LOCAL-108":source="gtavxr-1-0-8";break;
                 case "FIXTURE-LOCAL-109":source="gtavxr-1-0-9";break;
                 case "FIXTURE-LOCAL-106":source="gtavxr-1-0-6";break;
@@ -627,7 +681,7 @@ namespace GtavxrSuite {
             var oldVersion=store.Version(source);
             var sameVersion=source==EmbeddedRelease.VersionId;
             // Profiles of a release with VR action remaps (1.0.4 and this release) keep them byte for byte across the update.
-            var keepsRemaps=sameVersion||source=="gtavxr-1-0-8"||source=="gtavxr-1-0-9"||source=="gtavxr-1-0-6"||source=="gtavxr-1-0-7"||source==EmbeddedRelease.Release104Id||source==EmbeddedRelease.Release105Id;
+            var keepsRemaps=sameVersion||source==EmbeddedRelease.Release110Id||source=="gtavxr-1-0-8"||source=="gtavxr-1-0-9"||source=="gtavxr-1-0-6"||source=="gtavxr-1-0-7"||source==EmbeddedRelease.Release104Id||source==EmbeddedRelease.Release105Id;
             var oldImage=oldVersion.files.Single(f=>f.path==oldVersion.launch.exe).sha256;
             // Release candidates can share a version ID with a different bridge or game.
             // Pin the result to the incoming embedded manifest, independent of the installed state.

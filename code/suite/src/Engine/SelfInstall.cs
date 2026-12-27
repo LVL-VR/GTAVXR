@@ -8,6 +8,7 @@ namespace GtavxrSuite {
     // The Suite installs and updates itself: one EXE in %LOCALAPPDATA%\Programs\GTAVXR, shortcuts in Start and on the Desktop.
     // The developer-only channel is separate from public release discovery.
     public static class SelfInstall {
+        const string Public110Hash="488E75CF63F3D17E467FFCD37F74C57528D77B7B3B877A1D1CEC81A200DF7203";
         const string Public105Hash="83469B72C10F2D35F9F6025C4E31C75AE7632E413165B46343749DE5A31FFF7C";
         const string Public100Hash="ABB7544718CC7D33CDA7891AF6B81654615D992D924CB55D935B5D5613132613";
         const string Public102Hash="B6E996BBBB64F454227B33B04C7675D634324AE95DC702C973FCADD040AFC013";
@@ -51,6 +52,10 @@ namespace GtavxrSuite {
                    prior=="8836DB03FDD513BB7933A9D0B80DDE02D35A05B27733DBBAB1EB18A3ABC89A43"||
                    prior=="85FDB0603E69F3F931E054F63DC4D8DFD2C5CDD2F30391CAAA1D6ABE7F7FB02F")return true;
             }
+            // 1.1.0: the published launcher and its two last candidates.
+            if(file.Length==27763712)return SafeFs.Hash(path)==Public110Hash;
+            if(file.Length==27748864)return SafeFs.Hash(path)=="4F46FC69C795B792E716FC04C73EF732A41F2203E90E1611C1F9B277E07DEFD3";
+            if(file.Length==27577344)return SafeFs.Hash(path)=="4B0FD60FF381AC7E5A0CE4909344C5EECA2D84EB813C56453B561C31482126FD";
             if(file.Length==25691648)return SafeFs.Hash(path)==Public105Hash;
             if(file.Length==25687040)return SafeFs.Hash(path)=="295286884E5D7053AF01BE8D1A745CA8E2FA905CE79EE7773F3D69753C561C82";
             if(file.Length==25437184)return SafeFs.Hash(path)==Public100Hash;

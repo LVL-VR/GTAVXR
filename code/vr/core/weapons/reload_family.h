@@ -1,8 +1,8 @@
 #pragma once
  
-// o "Quick" (actual)." + "Empezaremos con la recarga fisica unicamente para pistolas en esta 149 y luego en 150 ampliaremos a
-// todas las familias"). One switch per family; Quick = today's exact reload. In 149 only PISTOL can be Realista; the other
-// switches are shown and stay Quick until build150 implements them. Pure: shared by the VR menu and the CPU controls.
+// Each supported family has its own Quick or Realistic reload setting.
+// The menu and CPU controls share this policy.
+
 namespace gx_reload
 {
 enum Family
@@ -22,8 +22,8 @@ enum Mode
     QUICK = 0,
     REALISTIC = 1
 };
-// build149 pistols; build151 P3 pump shotguns; build152 ("APRUEBO EL PLAN 152"): every pistol, revolver and shotgun mechanism;
-// build153 ("tambien quiero ampliar a subfusiles y fusiles"): every SMG and rifle (magazine + charging handle);
+// Every family in the enum supports physical reloads.
+
  
 inline bool realisticAvailable(unsigned family)
 {
@@ -41,7 +41,7 @@ inline const char* key(unsigned family)
     return family < FAMILY_COUNT ? keys[family] : "";
 }
  
-// = no magazine family (stun gun, flare gun, up-n-atomizer, ...): always Quick (native).
+// FAMILY_COUNT leaves reloads to the game. Specific exceptions precede the group lookup.
 inline unsigned familyOf(unsigned groupHash, unsigned weaponHash)
 {
     switch (weaponHash)
@@ -58,7 +58,7 @@ inline unsigned familyOf(unsigned groupHash, unsigned weaponHash)
     case 0x45CD9CF3u:
     case 0xAF3696A1u:
         return FAMILY_COUNT; // stun guns, ray pistol: they recharge, no reload exists
-    // build161 E (worn 160: the Perico pistol "no me deja recargarla bajo ningun movimiento ... ni siquiera manteniendo el boton de
+    // Exclude the Perico pistol from the physical reload path.
      
     case 0x57A4368Cu:
         return FAMILY_COUNT;

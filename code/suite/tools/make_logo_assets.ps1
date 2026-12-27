@@ -1,5 +1,5 @@
 param([Parameter(Mandatory=$true)][string]$Kit,[Parameter(Mandatory=$true)][string]$OutDir,[string]$GateRect='446,370,270,166')
-# Suite pictures from the user's brand kit (GTAVXR_Visor_by_LVL_Brand_Kit_v1, extracted): the logo, the app icon and one
+# Suite pictures from the GTAVXR brand kit (GTAVXR_Visor_by_LVL_Brand_Kit_v1, extracted): the logo, the app icon and one
 # gate picture per colour variant (the airplane window of the boarding pass, chosen per profile as "Imagen de perfil").
 # Every variant is the same 1254 px canvas, so one rectangle cuts the same view of Los Santos through the visor from each.
 Set-StrictMode -Version Latest

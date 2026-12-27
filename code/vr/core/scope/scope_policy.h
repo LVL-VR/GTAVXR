@@ -1,5 +1,5 @@
 #pragma once
-// User's exclusions are section/origin specific. This policy never filters
+// Exclusions are section/origin specific. This policy never filters
 // shared entity helpers merely because their original file lives in Spooner.
 namespace menyoo_vr
 {
@@ -117,7 +117,7 @@ struct Item
 };
 inline Decision decide(const Item& i)
 {
-    //2026-10-11: entire Bodyguards UI removed, including shared child selectors.
+    // Entire Bodyguards UI removed, including shared child selectors.
     // Preserve enum identities and reusable cloning/entity helpers, not the page.
     if (i.origin == Bodyguards || i.section == BodyguardsTab || i.section == PlayersTab ||
         i.section == SpoonerTab || i.section == MiscTab || i.section == CreditsTab)
@@ -127,7 +127,7 @@ inline Decision decide(const Item& i)
         return ExcludeSection;
     if (i.feature == WaterHack)
         return ExcludeFeature;
-    // Latest explicit user boundary applies to BOTH menus, regardless of origin.
+    // Apply the same exclusions to both menus, regardless of origin.
     // Numeric steppers are not keyboard/text-entry actions and remain retained.
     if (i.flags & KeyboardInput)
         return ExcludeKeyboard;
@@ -182,5 +182,5 @@ inline Decision decide(const Item& i)
     return Keep;
 }
 // Cloning is a separate retained action/page, NOT the Bodyguards origin.
-// MaxAllStats is retained outside BasicStats by explicit user clarification.
+// Keep MaxAllStats available outside BasicStats.
 }

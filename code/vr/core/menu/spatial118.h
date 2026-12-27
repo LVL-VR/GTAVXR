@@ -137,12 +137,17 @@ struct Context126 {
 struct Sheet {
     Context126 world;
     enum { Basic, Coupe, FlightDeck, Magazine, Reticle, Calibration, Display, Figure, Motion, Garage, Orbit, Vibration,
-        CarView, Steering, Tall, Neural, Force, Dash, Subs, HudEdit, Wrist, Pads, Stars, Slate, Headset, Tint, Wave, Canopy, Heroes, Terminal };
+        CarView, Steering, Tall, Neural, Force, Dash, Subs, HudEdit, Wrist, Pads, Stars, Slate, Headset, Tint, Wave, Canopy, Heroes, Terminal,
+        // more pages of the VR menu
+        WristKeys, WristPair, WristAxes, WristStars, ScopeView, GunAxes, HandAxes, Detail, Resolution, RoadFeel, StickMove, Punch, SeatPlace, PanelSet,
+        // cheat pages
+        Power, Money, ClockFace, Skies, Crowd, Wardrobe, Props, Clones, Showroom, Armory, MapArt, Ink, Wounds, Rockets, Gauge, Neon, Trail, Slam, Workshop,
+        Paint, Rim, OpenDoor, Glazing, Emblem, Pieces, Beams, Motor, Kit, SmokeTrail, Beam, Loadout, SheetArts };
     unsigned art126;
     unsigned page,lang,offset,total,count,sel,blocked,choices,identity,view;
     unsigned span125;
-    bool prev125()const{return span125?offset!=0:sel!=0;}
-    bool next125()const{return span125?offset+count<total:sel+1<total;}
+    bool prev125()const{return span125||external?offset!=0:sel!=0;}
+    bool next125()const{return span125||external?offset+count<total:sel+1<total;}
     unsigned long long stamp;
     double l,t,w,h,wide,high,distance;
     bool external;
@@ -151,13 +156,17 @@ struct Sheet {
     unsigned design,wall,lesson,progress,chapter,quiet,phase,recents,subtitle,opacity;
     char query[16];
     unsigned sliders,facts,level[14];
+    unsigned char glyph[14],badge[14];   // 1 + line icon, or 1 + app icon, at the start of each row
+    unsigned swatch[14],tint;             // 0x1RRGGBB: the colour a row stands for, and the one being edited
     unsigned skin,handMode,reach,handMask,palette,compact,contrast,liveMode;
     unsigned hud,empty,turnRow,turnStep,drag,dragValue,app,autoTint;   // drag: 1 + thousandths of the track under the finger
     int aside;
     enum { AppResume,AppGuide,AppHud,AppShortcuts,AppSettings,AppRecenter,AppCheat,AppQuick,AppMods,AppStory,AppPeople,AppGame,
            AppSearch,AppVehicles,AppWeapons,AppSubtitles,AppInterface,AppCalibration,AppMovement,AppBody,AppPhysics,AppButtons,
            AppHaptics,AppImage,AppAppearance,AppCamera,AppDiagnostics,AppFlight,AppReload,AppHeight,AppWrist,AppConfirm,AppNeural,
-           AppChute,AppPanels,AppCount };
+           AppChute,AppPanels,
+           AppPlayer,AppCash,AppTime,AppWeather,AppModel,AppWardrobe,AppProps,AppClone,AppTeleport,AppInk,AppDamage,AppRockets,AppBoost,AppNeon,AppRoute,
+           AppSlam,AppWorkshop,AppPaint,AppWheels,AppDoors,AppWindows,AppEmblem,AppPieces,AppLights,AppEngine,AppKit,AppLaser,AppLoadout,AppSmoke,AppFavourites,AppCount };
     // Single source of coordinates in atlas pixels, shared by paint and picking. At 48 cm one
     // pixel is .328 mm: an 82 px target is 27 mm with 2.6 mm between neighbours.
     enum { Width=1280, Height=896, Atlas=896, Pitch=90, Row=82, Rows=7 };
@@ -166,10 +175,11 @@ struct Sheet {
         bool inside(double u,double v)const{return u>=x&&v>=y&&u<x+w&&v<y+h;}
     };
     static Rect box(int x,int y,int w,int h){const Rect r={x,y,w,h};return r;}
+    bool partAxes()const{return chapter==2||(chapter>=10&&chapter<30);}
     bool home()const{return skin==1;}
     bool bar()const{return skin==1&&compact;}
-    bool hero()const{return !external&&(design==Interface||(design>=Map&&design<=Access)||design==Lessons);}
-    bool twin()const{return count>Rows&&(external||design==Standard);}
+    bool hero()const{return external||design==Interface||(design>=Map&&design<=Access)||design==Lessons;}
+    bool twin()const{return count>Rows&&!external&&design==Standard;}
     Rect tile(unsigned i)const{
         const int n=int(i);
         if(bar())return box(44+(n%6)*200,560+(n/6)*158,192,150);
@@ -189,8 +199,8 @@ struct Sheet {
         }
         if(twin())return box(36+(n/7)*610,124+(n%7)*Pitch,598,Row);
         const int c=count<4?4:int(count),dy=c>Rows?630/c:c==Rows?Pitch:c==6?104:112;
-        const int left=hero()?440:external?36:120;
-        return box(left,124+n*dy,hero()?804:external?1208:1040,dy-8);
+        const int left=hero()?440:120;
+        return box(left,124+n*dy,hero()?804:1040,dy-8);
     }
     // Value controls live inside their row, large enough for a fingertip.
     Rect plus(unsigned i)const{const Rect r=tile(i);return box(r.x+r.w-grab()-8,r.y+6,grab(),r.h-12);}
@@ -243,7 +253,7 @@ struct Sheet {
 
     bool matches(const Sheet& b)const{
         return sliders==b.sliders && design==b.design && pinSerial==b.pinSerial && skin==b.skin && compact==b.compact && reach==b.reach && handMode==b.handMode && handMask==b.handMask && identity==b.identity && page==b.page && lang==b.lang && offset==b.offset &&
-            (sel==b.sel || !external) && choices==b.choices && blocked==b.blocked && count==b.count && total==b.total && view==b.view && external==b.external &&
+            choices==b.choices && blocked==b.blocked && count==b.count && total==b.total && view==b.view && external==b.external &&
             distance==b.distance && wide==b.wide && high==b.high;
     }
 };
@@ -264,7 +274,7 @@ inline unsigned identify(const menyoo_vr::DrawFrame& f,Sheet& a){
     }
     for(unsigned j=0;j<f.count;++j){
         const menyoo_vr::DrawPrimitive& p=f.commands[j];
-        if(p.kind!=2||!p.rightAligned||p.y<.16f)continue;
+        if(p.kind!=2||!p.rightAligned||p.y<.16f||(a.external&&strcmp(p.texture,"adjust")))continue;
         unsigned r=unsigned((p.y-.16f)/.035f+.5f);
         if(r<a.count&&!(a.facts&(1u<<r)))a.choices|=1u<<r;
     }
@@ -278,7 +288,8 @@ struct Point {
 inline void hit(Point& p,const Sheet& s,double x,double y){
     p.x=x;p.y=y;p.op=0;p.row=-1;
     p.visible=x>=s.l&&x<=s.l+s.w&&y>=s.t&&y<=s.t+s.h;
-    if(s.skin && p.visible){
+    if(!s.skin||!p.visible)return;
+    {
         const double u=x*Sheet::Width,v=y*Sheet::Height;
         if(s.bar()&&v<460){p.visible=false;return;}
         if(s.back().inside(u,v)){p.op=Back;return;}
@@ -306,17 +317,6 @@ inline void hit(Point& p,const Sheet& s,double x,double y){
             return;
         }
         return;
-    }
-    if(!p.visible||x<.06||x>.26)return;
-    if(y<.154&&x<.092){p.op=Back;return;}
-    if(y<.159)return;
-    int i=int((y-.159)/.035);
-    if(unsigned(i)==s.count&&s.count<s.total){
-        if(x<.113&&s.sel)p.op=Up;
-        if(x>.207&&s.sel+1<s.total)p.op=Down;
-    }else if(unsigned(i)<s.count && !(s.blocked&(1u<<i)) && fabs(y-.1765-i*.035)<.0165){
-        p.row=int(s.offset)+i;
-        p.op=(s.choices&(1u<<i))&&x>.192?(x<.228?Less:More):Enter;
     }
 }
 // Finger or ray, never both. Once the finger is in charge it keeps the hand until it is clearly away.
@@ -395,9 +395,9 @@ struct Contact {
                 slider124=portion(s,q);out.op=Enter;out.row=q.row;
             }else if(s.skin!=1&&s.design!=Sheet::Confirm&&start.row>=0&&q.row>=0&&fabs(dy)>.075&&fabs(dy)>fabs(dx)){
                 out.op=dy>0?Up:Down;
-            }else if(start.row>=0&&q.row==start.row&&(s.choices&(1u<<(start.row-s.offset)))&&start.op==Enter&&fabs(dx)>(s.skin?.045:.028)){
+            }else if(start.row>=0&&q.row==start.row&&(s.choices&(1u<<(start.row-s.offset)))&&start.op==Enter&&fabs(dx)>.045){
                 out.op=dx>0?More:Less;out.row=start.row;
-            }else if(q.row==start.row&&q.op&&q.op==start.op&&(!s.skin||(fabs(dy)<.06&&fabs(dx)<.06))){
+            }else if(q.row==start.row&&q.op&&q.op==start.op&&fabs(dy)<.06&&fabs(dx)<.06){
                 out.op=start.op;out.row=start.row;
             }
             out.hand=owner;owner=-1;

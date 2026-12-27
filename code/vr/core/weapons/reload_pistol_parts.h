@@ -1,9 +1,9 @@
 #pragma once
  
-// muevan de forma realista. Y cada arma tienes que pasar por un proceso de identificar sus partes, de identificar como se
-// recarga ... tiene que tener bien aplicado y adaptado su recarga completa, de principio a fin, de forma realista"; "si yo pongo
-// mi mano con la palma mirando hacia arriba, el cargador deberia estar vertical en mi mano"; "VAMOS A OLVIDAR TANTO EL CARGADOR
-// FANTASMA COMO LA ESFERA EN EL CARGADOR Y NOS ENFOCAREMOS EN LAS PARTES GLOWING"; plan approval "APRUEBO +P1, P2, Y P3").
+// Track the magazine and slide independently throughout the reload.
+// Use the position of each part for interaction and highlighting.
+
+
 // Replaces the 149/150 reload-only phase machine with a PARTS model of a magazine pistol that is live at all times:
 //   magazine: IN (in the well) / OUT (ejected, none) / HELD (new or caught magazine in the free hand) / ENTERING (on the well
 //             axis, depth follows the hand) / SEATING (native ammo transaction in flight) / QUICK (native Quick reload);
@@ -12,14 +12,14 @@
 // Rules (real pistol): fire needs a chambered round with the slide home; a shot with the magazine out empties the chamber; the
 // last round fired with a magazine in locks the slide back; pulling the slide fully back ejects a chambered round and, when it
 // goes forward with a loaded magazine in, chambers the next one (none in -> it closes on an empty chamber; empty magazine in ->
-// it locks back); a short reload press is the slide release while locked with a loaded magazine in, otherwise the magazine
+// it locks back); a short reload press is the slide release while locked with a loaded magazine in, otherwise it releases the magazine.
  
-// holding a magazine. Insertion needs entry at the well mouth with the magazine's axis and front aligned (Sol 150-3 F06) and a
-// directed stroke to full depth. While the free hand is graced (brief grant/tracking loss, grip still held) the held part is
+// Insertion requires the correct axis and orientation at the well, followed by a
+// directed stroke to full depth.
  
  
-// chamber; the handle must be lifted, pulled back (case / round out), pushed forward (feeds from a loaded magazine) and lowered
-// before the next shot. FEED COVER (MG, Combat MG): the box comes out / goes in only with the cover open; the gun fires only with
+// Bolt action: the handle must be lifted, pulled back (case / round out), pushed forward (feeds from a loaded magazine) and lowered
+// before the next shot. FEED COVER (MG, Combat MG): the box comes out / goes in only with the cover open; close it to fire.
  
  
 #include <stdint.h>

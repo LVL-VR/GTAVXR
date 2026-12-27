@@ -20,7 +20,7 @@ bool buttons_layer(XrCompositionLayerQuad&q){
     const float wide=float(gx_panel::BUTTONS_WIDTH*s);q.size={wide,wide*float(r.height)/float(r.width)};
     if(!place_panel(q,gx_panel::BUTTONS))return false;
     if(!publish_ui_panel(q.subImage,buttonsUiPanel,*source,512,128,"buttons_copy"))return false;
-    if(frame<=5||frame%600==0)log("BUTTONS_UI frame="+std::to_string(frame)+" anchor="+
+    if(frame<=5)log("BUTTONS_UI frame="+std::to_string(frame)+" anchor="+
         std::to_string(panelPlacements.panel[gx_panel::BUTTONS].anchor)+" height="+std::to_string(r.height));
     return true;
 }

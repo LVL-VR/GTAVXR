@@ -32,7 +32,7 @@ void capture_weapon_hud(const GxWristCapture&r,ID3D11Texture2D*source){
     XrSwapchainImageReleaseInfo release{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};check(perf147.cpu("xrReleaseSwapchainImage",[&](){return frameResult116(api.ReleaseSwapchainImage(weaponHudEye.swap,&release));}),"WeaponHudRelease");
     weaponHudEye.acquired=weaponHudEye.waited=false;weaponHudFrame=frame;
     ++weaponHudCaptures;
-    if(weaponHudCaptures<=5||weaponHudCaptures%120==0)log("WEAPON_HUD frame="+std::to_string(frame)+" generation="+std::to_string(generation)+" size="+std::to_string(r.width)+","+std::to_string(r.height));
+    if(weaponHudCaptures<=5)log("WEAPON_HUD frame="+std::to_string(frame)+" generation="+std::to_string(generation)+" size="+std::to_string(r.width)+","+std::to_string(r.height));
 }
 bool weapon_hud_layer(XrCompositionLayerQuad&q){
     if(weaponHudFrame!=frame||!weaponHudEye.swap||weaponHudEye.acquired||!head_space||overlayState.visible)return false;

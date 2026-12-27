@@ -27,8 +27,7 @@ namespace GtavxrSuite {
             using (var library = GameScope.Acquire(env.DataRoot))
             using (var game = GameScope.Acquire(env.GameDir))
             using (var guard = new FileStream(SafeFs.Under(env.DataRoot,"embedded-install.lock"),
-                                              FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
-            using (var lease = env.DevHost?PlayLease.Acquire(env.DevRepo,Ids.New(),"GTAVXR Suite: Install"):null) {
+                                              FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)) {
                 if(GameRunning()||layer.Pending||Unfinished().Count!=0)throw new InvalidOperationException("RECOVERY_REQUIRED");
                 return InstallSelected(profileId,progress,cancel,options);
             }

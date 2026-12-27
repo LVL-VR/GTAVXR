@@ -7,7 +7,7 @@ namespace GtavxrSuite {
     public class FaultMonitorStart {public string status {get;set;}public ChildIdentity collector {get;set;}public ChildIdentity target {get;set;}}
     // The ONLY admitted collectors are the behavior-qualified versions, not whatever
     // an unrelated bridge build emits. Validation does not execute it or qualify GTA.
-    // Hash: frozen BC5B778F (older versions; refuses its dump below 90 GiB free, an agent rule).
+    // Hash: frozen BC5B778F (legacy collector, 90 GiB free space threshold).
     // Hash166: the same collector with the player rule (dump room + 1 GiB reserve), self-test PASS
     // (GTAVXR evidence/native-openxr-20260926/legacy3889-166-native/fault-monitor-v1).
     public static class FaultMonitorPolicy {

@@ -1,7 +1,7 @@
 #pragma once
-// Build160 F (worn 159: corpse grab "pendia de un hilo o habia una fuerza que no estaba pegada a mi mano"; user: "no se si
-// estuviste intentando rehacer desde cero sin fijarte como funciona el agarre en los demas objetos"). Codex ragdollhold160
-// (CONFIRMED): objects use the gx_physical138 velocity-target motor (gravity compensation, feedforward, drawn hand follows the
+// Held ragdolls use the object motor at the point of contact.
+// The previous three-point spring let the hand drift away from the link.
+// Objects use the gx_physical138 velocity-target motor (gravity compensation, feedforward, drawn hand follows the
 // object) while a ragdoll part fell through to the softer gx_tracked_physics three-point spring (k 144 at 60 Hz, no gravity
 // term, drawn hand left at the tracked pose). A held ragdoll link now gets the SAME motor translation at the grabbed point:
 // velocity target with the desired-motion feedforward, gravity compensation with the link's own native mass, the same human
@@ -18,11 +18,11 @@ struct Packet
     double positionError;
     Packet() : valid(false), positionError(0) {}
 };
-// Codex reviewFG160 F1 (CONFIRMED): the link mass is not the mass of a point off the link centre (a limb end responds up to 4x
-// faster), so the one-step velocity correction injected energy at 60-90 Hz. The correction now uses the point's native
- 
- 
-// fall. A point with no mobility (fixed root, invalid matrix) gets no correction, only the weight term.
+// Use effective mass along the direction of the velocity error. Applying the full link
+// mass at a limb tip can add energy. A fixed point receives only gravity compensation.
+
+
+
 inline double pointMass(const V invMass[3], V d)
 {
     const V response = add(add(mul(invMass[0], d.x), mul(invMass[1], d.y)), mul(invMass[2], d.z));
@@ -64,11 +64,11 @@ inline Packet drive(const Grasp& g, const Frame& body, const Frame& hand, V poin
     out.valid = finite(out.force) && finite(out.point);
     return out;
 }
-// build161 F (worn 160: the held part "se empieza a mover hacia lados que yo no estoy tironeando", the drawn hand turning and
- 
-// angular response of that link (phArticulatedCollider::GetInverseInertiaMatrixArt, the matrix it applies an angular impulse
-// with) is projected on the angular velocity error, as F1 does for the point, so the step is exact on that axis and the error
-// energy only falls. Ceiling: the hand's torque at the grabbed point (gx_human158::handTorque), shared by the hands on the link.
+// Limit unintended rotation by accounting for inertia.
+
+// Project the angular response of the held link
+// onto the angular velocity error to estimate the effective inertia.
+// Share the torque limit between hands holding the same link.
 struct Turn
 {
     bool valid;

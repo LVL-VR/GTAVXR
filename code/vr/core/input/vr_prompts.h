@@ -1,9 +1,9 @@
 #pragma once
  
-// CORRECTO ASIGNADO A CADA ACCION EN VEZ DE LOS DEFAULT DE XBOX (POR EJEMPLO QUE EL ACCIONAR MAQUINA EXPENDEDORA MUESTRE EL
-// ICONO/ILUSTRACION L3+A ...)"; answers: short text for grip / trigger / menu / gestures in the VR language, ON by default).
- 
-// instructional buttons all end in GetTokenIDFromPadButton / GetInputButtons) and the VR binding table (vr_prompt_table.h,
+// Display VR bindings in place of controller glyphs when VR prompts are enabled.
+// Use localized button names for gestures and combinations.
+
+
  
 namespace gx_vr_prompts
 {
@@ -119,6 +119,4 @@ bool VrPromptActive();
 unsigned VrPromptSlot(unsigned slot);
 unsigned VrPromptInput(unsigned input);
 const char* VrPromptText(unsigned glyph);
-// a resolved prompt (kind 0 = pad slot, 1 = input), for the VRPROMPT167 / VRPROMPT167_MISSING counters (bounded)
-void VrPromptSeen(unsigned kind, unsigned id, bool substituted);
 }

@@ -1,6 +1,6 @@
 #pragma once
  
-// Claude. Review correction: help strings shortened to fit GxOverlay rows (char[80]); logic unchanged.
+// Help strings must fit GxOverlay rows (80 bytes including the terminator).
 #include "sniper_eye_contract.h"
 
 namespace gx_sniper_eye

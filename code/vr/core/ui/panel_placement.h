@@ -1,6 +1,6 @@
 #pragma once
- 
-// EN LAS MUNECAS ASI PUEDO PONERLO EN EL TABLERO O ENCIMA DE LA RADIO COMO GPS"): where each HUD panel is drawn. Shared by the
+// HUD panels support a seat-relative anchor and a user-defined offset.
+// The game and OpenXR bridge use the same placement contract.
  
 // DEFAULT = the panel's own placement of today (wrist profiles, element profiles); any other anchor replaces only its pose:
 // pose = anchor pose (OpenXR LOCAL space) * offset, size * scale; face = the quad turns its front to the head.

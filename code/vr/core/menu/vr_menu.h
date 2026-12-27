@@ -2,7 +2,7 @@
 // Nonpausing menu/input ownership. Pure policy; game actions execute on update thread.
 #include "../xr/locomotion.h"
 #include "../core/root_policy.h"
-#include "../ui/appearance_editor.h"
+#include "../ui/appearance.h"
 #include "../hands/calibration.h"
 #include "../ui/wrist_calibration.h"
 #include "../ui/ui_element_calibration.h"
@@ -35,13 +35,11 @@ enum Command
     HEAL,
     ARMOUR,
     CLEAR_WANTED,
-    SPAWN_VEHICLE,
     VIEW_GAME,
     GOD,
     STAMINA,
     NEVER_WANTED,
     WANTED_UP,
-    GIVE_WEAPON,
     AMMO,
     REPAIR_VEHICLE,
     CLEAN_VEHICLE,
@@ -51,7 +49,6 @@ enum Command
     TIME_UP,
     TIME_DOWN,
     TIME_FREEZE,
-    REFRESH_CATALOG,
     GIVE_ALL,
     INFINITE_AMMO,
     INFINITE_CLIP,
@@ -75,7 +72,6 @@ enum Command
     RESET_SECOND_PROFILE,
     SECOND_PROFILE_SCOPE,
     SWITCH_PROTAGONIST,
-    CHANGE_PLAYER_MODEL,
     RESTORE_STORY_MODEL,
     ANCHOR_CONTEXT,
     ANCHOR_SCOPE,
@@ -99,17 +95,7 @@ enum Command
 enum Page
 {
     OPTIONS,
-    TRAINER,
-    VEHICLES,
-    VEHICLE_CLASSES,
-    PLAYER,
-    WEAPONS,
-    VEHICLE_ACTIONS,
-    WEATHER,
-    CLOCK_PAGE,
-    WEAPON_CLASSES,
-    WEAPON_ITEMS,
-    ABILITIES,
+    TRAINER, // the Cheat Menu draws itself; here it only has its way back
     CALIBRATION,
     HAND_POSITION_L,
     HAND_POSITION_R,
@@ -122,9 +108,6 @@ enum Page
     VEHICLE_CALIBRATION,
     SECOND_HAND,
     PROTAGONISTS,
-    MODEL_CHANGER,
-    MODEL_CLASSES,
-    MODEL_ITEMS,
     ANCHOR_CALIBRATION,
     WRIST_CALIBRATION,
     WRIST_PROFILE,
@@ -133,8 +116,6 @@ enum Page
     PHYSICS,
     HUD_VISIBILITY,
     MENU_APPEARANCE,
-    MENU_COLOURS,
-    MENU_COLOUR,
     SNIPER_SCOPE,
     QUALITY,
     WEAPON_SETTINGS_PAGE,
@@ -180,19 +161,18 @@ struct Settings
     GxWristProfiles wrists;
     GxUiElementProfiles elements;
     GxUiVisibility visibility;
-    // build141 E: Settings > Sniper scope > Scope Eye. AUTO is an IMPLEMENTATION default only: the user has not
-    // chosen a default yet (sniper brief), so it is never presented as an accepted choice.
+    // AUTO selects the scope eye when no explicit preference is set.
     int scopeEye;
     int scopeView,
         scopeWidth; // build143 F5: gx_scope143::View (native both/one eye, 141 crop, off) + head-locked panel degrees
     gx_quality::Overrides quality; // build141 C: all Unchanged by default (nothing forced)
      
     bool nativeFrameLimiter;
-    // build147 C (user: "quiero que arregles las radios para la 147"): keep MOTOMAMI/Kult/MLR/Still Slipping available.
+    // Keep MOTOMAMI, Kult, MLR and Still Slipping available.
     bool newRadio;
-    // build147 G (user: "fija y deslizante ... POR DEFECTO DEJA DESLIZANTE"): 0 = DESLIZANTE, 1 = FIJO.
+    // Support grip: 0 = sliding, 1 = fixed.
     int supportGrip;
-    // build147 E (user: "volverlas a 0 y encontrar el lugar AUTOMATICO/CORRECTO"): 0 = automatic OpenXR registration,
+    // 0 = automatic OpenXR registration,
     // 1 = previous calibration. The inactive mode keeps its own hand fine-tune values (restorable, never lost).
     int handMode;
     int otherHandMm[2][3];
@@ -386,7 +366,7 @@ struct Settings
     // Model editors are NOT global settings; context changes must never save them as such.
     bool sameGlobal(const Settings& o) const
     {
-        return menyoo_vr::sameAppearance(appearance, o.appearance) && visibility.mask == o.visibility.mask &&
+        return appearance.language == o.appearance.language && visibility.mask == o.visibility.mask &&
                visibility.pausePercent == o.visibility.pausePercent && gx_wrist::same(wrists, o.wrists) &&
                gx_ui_element::same(elements, o.elements) && smooth == o.smooth && wrist == o.wrist &&
                contextIndicators == o.contextIndicators && steering == o.steering &&
@@ -751,16 +731,6 @@ enum HeightRow
     HT_BACK,
     HT_COUNT
 }; // build165 item 18: Medir altura, Altura de ojos
-enum ColourRow
-{
-    CO_R,
-    CO_G,
-    CO_B,
-    CO_A,
-    CO_RESET,
-    CO_BACK,
-    CO_COUNT
-};
 enum AnchorRow
 {
     AN_SCOPE,
@@ -855,41 +825,30 @@ class Menu
     Page page_;
     Page came_[IFRUIT+4]; // where each page was opened from: B always returns there
     void more110(Page page){go(page);}
-    unsigned selected_, offset_, category_, catalogCount_;
+    unsigned selected_, offset_;
     int direction_;
     unsigned buttonContext_;
     bool buttonCapture_; // build165 item 13: context shown, waiting for a button
     unsigned memory116[FIND124+1],offset118[FIND124+1];
-    // Pages of the fallback trainer keep their written Back row and long lists.
-    static bool classic(Page p){
-        switch(p){
-        case TRAINER:case VEHICLES:case VEHICLE_CLASSES:case PLAYER:case WEAPONS:case VEHICLE_ACTIONS:case WEATHER:
-        case CLOCK_PAGE:case WEAPON_CLASSES:case WEAPON_ITEMS:case ABILITIES:case PROTAGONISTS:case MODEL_CHANGER:
-        case MODEL_CLASSES:case MODEL_ITEMS:return true;
-        default:return false;
-        }
-    }
     // The back button is always on screen and on B, so these pages do not spend a row on it.
     static bool trims(Page p){
-        return p==PROTAGONISTS||(!classic(p)&&p!=OPTIONS&&p!=FIND124&&p!=CONFIRM118&&p!=START116&&p!=GUIDE114);
+        return p!=TRAINER&&p!=OPTIONS&&p!=FIND124&&p!=CONFIRM118&&p!=START116&&p!=GUIDE114;
     }
     static bool remember116(Page p){return p==OPTIONS||trims(p);}
     void go(Page p)
     {
         const Page from=page_;
         if(p!=from&&trims(p)&&from!=CONFIRM118&&!(trims(from)&&came_[from]==p))
-            came_[p]=from==FIND124||from==START116||classic(from)?OPTIONS:from;
+            came_[p]=from==FIND124||from==START116||from==TRAINER?OPTIONS:from;
         visit124(p);if(p==FIND124){query124[0]=0;index126();}
         ++epoch118;pointOp118=0;aside=0;
         if(remember116(page_)){
             memory116[page_]=selected_;offset118[page_]=offset_;
         }
         page_ = p;
-        selected_ = offset_ = catalogCount_ = 0;
+        selected_ = offset_ = 0;
         buttonCapture_ = false;
         if(remember116(p)){selected_=memory116[p];offset_=offset118[p];ensureVisible();}
-        if (p == OPTIONS)
-            legacyTrainer_ = false;
     }
     static unsigned buttons(const GxInput& i)
     {
@@ -1109,20 +1068,17 @@ class Menu
     bool anchorSupport, anchorFamily, anchorSaved;
     unsigned wristHand, wristParameter, wristElement, wristElementParameter;
     unsigned physicsParameter;
-    unsigned menuColour;
-    bool legacyTrainer_;
-    bool protagonistsFromRoot_;
     unsigned pacing;
     bool pacingForced;
     double perfFrameMs, perfRenderMs, perfGpuMs[2]; // build139 F0/F1 (session only)
     Menu()
         : opened(false), releaseBarrier(false), stickLatch(true), stickXLatch(true), previous(0), lastTime(0),
-          repeatAt(0), repeatXAt(0), directionX_(0), page_(OPTIONS), selected_(0), offset_(0), category_(0),
-          catalogCount_(0), direction_(0), vehicleModel(0), weaponModel(0), weaponGroup(0), vehicleSeat(-1),
+          repeatAt(0), repeatXAt(0), directionX_(0), page_(OPTIONS), selected_(0), offset_(0),
+          direction_(0), vehicleModel(0), weaponModel(0), weaponGroup(0), vehicleSeat(-1),
           secondFamily(false), anchorHand(1), anchorParameter(0), anchorFollow(0), anchorSupport(false),
           anchorFamily(false), anchorSaved(true), wristHand(0), wristParameter(0), wristElement(0),
-          wristElementParameter(0), physicsParameter(0), menuColour(0), legacyTrainer_(false),
-          protagonistsFromRoot_(false), pacing(0), pacingForced(false), perfFrameMs(0), perfRenderMs(0)
+          wristElementParameter(0), physicsParameter(0),
+          pacing(0), pacingForced(false), perfFrameMs(0), perfRenderMs(0)
     {
         perfGpuMs[0] = perfGpuMs[1] = 0;
         for(unsigned i=0;i<=FIND124;++i){memory116[i]=offset118[i]=0;came_[i]=OPTIONS;}
@@ -1139,15 +1095,6 @@ class Menu
         go(target);
         previous = buttons(input);
         stickLatch = stickXLatch = true;
-    }
-    bool legacyTrainer() const
-    {
-        return legacyTrainer_;
-    }
-    void openLegacyTrainer(const GxInput& input)
-    {
-        legacyTrainer_ = true;
-        returnFromExternal(TRAINER, input);
     }
     bool visible() const
     {
@@ -1168,11 +1115,6 @@ class Menu
     bool buttonCapture() const
     {
         return buttonCapture_;
-    }
-    bool paged() const
-    {
-        return page_ == VEHICLES || page_ == VEHICLE_CLASSES || page_ == WEAPON_CLASSES ||
-               page_ == WEAPON_ITEMS || page_ == WEATHER || page_ == MODEL_CLASSES || page_ == MODEL_ITEMS;
     }
     unsigned rows() const
     {
@@ -1232,17 +1174,11 @@ class Menu
         if (page_ == RELOAD_SETTINGS_PAGE)
             return RL_COUNT;
         if (page_ == MENU_APPEARANCE)
-            return 5;
-        if (page_ == MENU_COLOURS)
-            return menyoo_vr::ColourRoleCount + 1;
-        if (page_ == MENU_COLOUR)
-            return CO_COUNT; // build145: R/G/B/Alpha number rows + reset + back
+            return 3; // language, iFruit XR look, back
         if (page_ == CALIBRATION)
             return 8; // build163: hands, 4 weapon anchors, height, vehicle, back
         if (page_ == HUD_VISIBILITY)
             return gx_ui_visibility::Count + 2;
-        if (paged())
-            return catalogCount_ ? catalogCount_ : 1;
         if (page_ == WRIST_PROFILE)
             return WR_COUNT;
         if (page_ == WRIST_ELEMENT_PROFILE)
@@ -1267,9 +1203,6 @@ class Menu
             return 5;
         case SECOND_HAND:
             return 4;
-        case CLOCK_PAGE:
-        case ABILITIES:
-            return 8;
         case HANDS:
             return HN_COUNT;
         case HAND_POSITION_L:
@@ -1282,13 +1215,8 @@ class Menu
             return 4;
         case HAPTICS:
             return HA_COUNT;
-        case MODEL_CHANGER:
-            return 3;
         case TRAINER:
-        case WEAPONS:
-            return 9;
-        case PLAYER:
-            return 12;
+            return 1;
         default:
             return 7;
         }
@@ -1296,7 +1224,7 @@ class Menu
     unsigned span125() const
     {
         // At most seven options at a time, split evenly. Launcher-like pages show everything.
-        if(classic(page_)||page_==OPTIONS)return 12;
+        if(page_==OPTIONS)return 12;
         if(page_==QUICK_ACTIONS_PAGE||page_==SETTINGS)return 14;
         if(page_==FIND124)return 4;
         if(page_==IFRUIT)return 6;
@@ -1324,15 +1252,6 @@ class Menu
     unsigned offset() const
     {
         const unsigned k=span125();return k==12?offset_:selected_/k*k;
-    }
-    unsigned category() const
-    {
-        return category_;
-    }
-    void catalogCount(unsigned count)
-    {
-        catalogCount_ = count;
-        ensureVisible();
     }
     void close()
     {
@@ -1406,7 +1325,7 @@ class Menu
         else if(page_==SETTINGS||(page_==GUIDE114&&guide114.view==gx_guide114::Guide::CHAPTERS))a.design=Sheet::Grid;
         else if(page_==GUIDE114&&guide114.view==gx_guide114::Guide::LESSON)a.design=Sheet::Card;
         else if(page_==CONFIRM118||(page_==GUIDE114&&guide114.view==gx_guide114::Guide::RESET))a.design=Sheet::Confirm;
-        else if(!home&&!(classic(page_)&&a.twin()))return false;
+        else if(!home)return false;
         if(dy&&(a.design==Sheet::Confirm||(a.design==Sheet::Standard&&!home)))return false;   // one after another
         gx_spatial118::GridWalk w;
         enum{Finder=100,Dock};
@@ -1713,10 +1632,6 @@ class Menu
                 settings.appearance.language = menyoo_vr::nextLanguage(settings.appearance.language);
                 return true;
             }
-            return false;
-        case MENU_COLOUR:
-            if (selected_ <= CO_A)
-                return menyoo_vr::editColour(settings.appearance, menuColour, selected_, d * 5);
             return false;
         case HUD:
             if (selected_ == H_WRIST)
@@ -2082,22 +1997,6 @@ class Menu
             else if(page_==GUIDE114){if(guide114.back())go(OPTIONS);else go(GUIDE114);}
             else if(page_==SETTINGS&&guide114.returning){guide114.returning=false;go(GUIDE114);}
             else if(trims(page_))go(came_[page_]);
-            else if (page_ == VEHICLES)
-                go(VEHICLE_CLASSES);
-            else if (page_ == WEAPON_ITEMS)
-                go(WEAPON_CLASSES);
-            else if (page_ == WEAPON_CLASSES)
-                go(WEAPONS);
-            else if (page_ == MODEL_ITEMS)
-                go(MODEL_CLASSES);
-            else if (page_ == MODEL_CLASSES)
-                go(MODEL_CHANGER);
-            else if (page_ == PROTAGONISTS)
-                go(protagonistsFromRoot_ ? OPTIONS : PLAYER);
-            else if (page_ == MODEL_CHANGER || page_ == ABILITIES)
-                go(PLAYER);
-            else if (page_ != OPTIONS && page_ != TRAINER)
-                go(TRAINER);
             else if (page_ == TRAINER)
                 go(OPTIONS);
             else
@@ -2168,7 +2067,7 @@ class Menu
         const int directionX = stickX > 0 ? 1 : -1;
         const gx110::Option* number116=page_>=DRIVE110&&page_<LAST110?gx110::at(settings.extra,page_-DRIVE110,selected_-(page_==SUB110?3:0)):NULL;
         const bool repeats116=(number116&&number116->kind==1)||(page_==SUB110&&selected_==1)||
-            page_==HEIGHT||page_==MENU_COLOUR||(page_==START116&&selected_==1)||(page_==PANELS&&selected_==PN_SIZE);
+            page_==HEIGHT||(page_==START116&&selected_==1)||(page_==PANELS&&selected_==PN_SIZE);
         if (fabs(stickX) > .7 && fabs(stickX) > fabs(stick) &&
             (!stickXLatch || (repeats116 && repeatXAt && now >= repeatXAt)))
         {
@@ -2310,7 +2209,6 @@ class Menu
                 go(MODS);
                 break; // build166 items 5/6
             case menyoo_vr::RootStoryCharacter:
-                protagonistsFromRoot_ = true;
                 go(PROTAGONISTS);
                 break; // native Story selector
             case menyoo_vr::RootCharacterMenu:
@@ -2596,29 +2494,8 @@ class Menu
                 settings.appearance.language = menyoo_vr::nextLanguage(settings.appearance.language);
             else if (selected_ == 1)
                 go(IFRUIT);
-            else if (selected_ == 2)
-                go(MENU_COLOURS);
-            else if (selected_ == 3)
-                menyoo_vr::resetAppearance(settings.appearance);
             else
                 go(came_[page_]);
-        }
-        else if (page_ == MENU_COLOURS)
-        {
-            if (selected_ < menyoo_vr::ColourRoleCount)
-            {
-                menuColour = selected_;
-                go(MENU_COLOUR);
-            }
-            else
-                go(MENU_APPEARANCE);
-        }
-        else if (page_ == MENU_COLOUR)
-        {
-            if (selected_ == CO_RESET)
-                settings.appearance.colour[menuColour] = menyoo_vr::defaultAppearance().colour[menuColour];
-            else if (selected_ == CO_BACK)
-                go(MENU_COLOURS); // R/G/B/Alpha: Left/Right
         }
         else if (page_ == HUD)
         {
@@ -2861,86 +2738,7 @@ class Menu
         }
         else if (page_ == TRAINER)
         {
-            switch (selected_)
-            {
-            case 0:
-                go(PLAYER);
-                break;
-            case 1:
-                go(WEAPONS);
-                break;
-            case 2:
-                go(VEHICLE_CLASSES);
-                break;
-            case 3:
-                go(VEHICLE_ACTIONS);
-                break;
-            case 4:
-                go(WEATHER);
-                break;
-            case 5:
-                go(CLOCK_PAGE);
-                break;
-            case 6:
-                out.command = RESET_CHEATS;
-                break;
-            case 7:
-                out.command = REFRESH_CATALOG;
-                break;
-            case 8:
-                go(OPTIONS);
-                break;
-            }
-        }
-        else if (paged())
-        {
-            if (selected_ < catalogCount_)
-            {
-                out.vehicle = selected_;
-                if (page_ == VEHICLE_CLASSES)
-                {
-                    category_ = out.vehicle;
-                    go(VEHICLES);
-                }
-                else if (page_ == WEAPON_CLASSES)
-                {
-                    category_ = out.vehicle;
-                    go(WEAPON_ITEMS);
-                }
-                else if (page_ == MODEL_CLASSES)
-                {
-                    category_ = out.vehicle;
-                    go(MODEL_ITEMS);
-                }
-                else if (page_ == MODEL_ITEMS)
-                {
-                    out.command = CHANGE_PLAYER_MODEL;
-                    close();
-                }
-                else
-                    out.command = page_ == VEHICLES
-                                      ? SPAWN_VEHICLE
-                                      : (page_ == WEAPON_ITEMS ? GIVE_WEAPON
-                                                               : (out.vehicle ? SET_WEATHER : RESET_WEATHER));
-            }
-        }
-        else if (page_ == PLAYER)
-        {
-            const Command cmds[] = {HEAL,         ARMOUR,    GOD,         STAMINA,
-                                    NEVER_WANTED, WANTED_UP, WANTED_DOWN, CLEAR_WANTED};
-            if (selected_ < 8)
-                out.command = cmds[selected_];
-            else if (selected_ == 8)
-                go(ABILITIES);
-            else if (selected_ == 9)
-            {
-                protagonistsFromRoot_ = false;
-                go(PROTAGONISTS);
-            }
-            else if (selected_ == 10)
-                go(MODEL_CHANGER);
-            else
-                go(TRAINER);
+            go(OPTIONS);
         }
         else if (page_ == PROTAGONISTS)
         {
@@ -2951,39 +2749,7 @@ class Menu
                 close();
             }
             else
-                go(protagonistsFromRoot_ ? OPTIONS : PLAYER);
-        }
-        else if (page_ == MODEL_CHANGER)
-        {
-            if (selected_ == 0)
-                go(MODEL_CLASSES);
-            else if (selected_ == 1)
-            {
-                out.command = RESTORE_STORY_MODEL;
-                close();
-            }
-            else
-                go(PLAYER);
-        }
-        else if (page_ == WEAPONS)
-        {
-            const Command cmds[] = {GIVE_ALL,       AMMO,      INFINITE_AMMO, INFINITE_CLIP,
-                                    EXPLOSIVE_AMMO, FIRE_AMMO, PARACHUTE};
-            if (selected_ == 0)
-                go(WEAPON_CLASSES);
-            else if (selected_ < 8)
-                out.command = cmds[selected_ - 1];
-            else
-                go(TRAINER);
-        }
-        else if (page_ == ABILITIES)
-        {
-            const Command cmds[] = {SUPER_JUMP, SUPER_STRENGTH, EXPLOSIVE_MELEE, FAST_RUN,
-                                    FAST_SWIM,  SPECIAL_FILL,   SPECIAL_INFINITE};
-            if (selected_ < 7)
-                out.command = cmds[selected_];
-            else
-                go(PLAYER);
+                go(came_[page_]);
         }
         else if (page_ == HANDS)
         {
@@ -3009,22 +2775,6 @@ class Menu
             else if (selected_ == AX_BACK)
                 go(HANDS); // X/Y/Z: Left/Right
         }
-        else if (page_ == CLOCK_PAGE)
-        {
-            if (selected_ < 4)
-            {
-                out.command = SET_TIME;
-                out.vehicle = selected_;
-            }
-            else if (selected_ == 4)
-                out.command = TIME_UP;
-            else if (selected_ == 5)
-                out.command = TIME_DOWN;
-            else if (selected_ == 6)
-                out.command = TIME_FREEZE;
-            else
-                go(TRAINER);
-        }
         else if (page_ == QUICK_ACTIONS_PAGE)
         { // build165 item 16: the same commands as the trainer / height / recenter rows
             const Command cmds[QK_BACK] = {
@@ -3038,15 +2788,6 @@ class Menu
             } // SET_TIME 1 = 12:00 (clock page)
             else
                 go(OPTIONS);
-        }
-        else if (page_ == VEHICLE_ACTIONS)
-        {
-            const Command cmds[] = {REPAIR_VEHICLE,      CLEAN_VEHICLE,  VEHICLE_GOD,
-                                    VEHICLE_AUTO_REPAIR, VEHICLE_UNLOCK, ENGINE_START};
-            if (selected_ < 6)
-                out.command = cmds[selected_];
-            else
-                go(TRAINER);
         }
         return out;
     }

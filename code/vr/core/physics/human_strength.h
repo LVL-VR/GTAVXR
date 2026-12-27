@@ -1,7 +1,7 @@
 #pragma once
  
-// world?" / "ME GUSTA INCLUYELO AL PLAN"): the force a real person can apply, from sourced ergonomics data, replacing our own
-// 120 N hand, 400 N shared two-hand and 120 N body numbers and the refusal of objects over 20 kg / 200 kg. A heavy object
+// Hand force limits use published ergonomics data.
+
  
 //   Das et al., push/pull strength, adult males standing: maximum isometric push 251 N, pull 400 N (seated push 227 N);
 //     https://yadda.icm.edu.pl/baztech/element/bwmeta1.element.baztech-1d80f4a1-1fe4-4ae0-9748-f598072c9de4

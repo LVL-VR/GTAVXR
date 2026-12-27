@@ -17,7 +17,6 @@ namespace GtavxrSuite {
                 return SafeFs.Hash(installed)==SafeFs.Hash(Program.SelfPath)&&File.Exists(Path.Combine(start,"GTAVXR.lnk"))&&File.Exists(Path.Combine(desk,"GTAVXR.lnk"));});
             t("reinstall replaces in place",()=>SafeFs.Hash(SelfInstall.Install(app,null,null))==SafeFs.Hash(Program.SelfPath));
             var env=Env.ForFixture(Path.Combine(fresh,"w"));
-            Directory.CreateDirectory(Path.Combine(env.DevRepo,"work"));File.WriteAllText(Path.Combine(env.DevRepo,"work","AGENT_LEASE.json"),"{}");
             t("no update without a channel",()=>SelfInstall.Available(env)==null);
             // Channel build = a copy of this exe with a different byte appended (a different identity, same program).
             string newer=Path.Combine(fresh,"newer.exe");File.Copy(Program.SelfPath,newer);using(var f=new FileStream(newer,FileMode.Append))f.WriteByte(0);

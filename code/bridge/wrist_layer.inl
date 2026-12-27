@@ -30,7 +30,7 @@ void capture_wrist(const GxWristCapture&r,ID3D11Texture2D*source){
     perf147.gpu(context.Get(),"wrist_copy",-1,0,[&](){swap_copy(target,source,0,0,&box,true);});context->Flush();health("wrist_copy");
     XrSwapchainImageReleaseInfo release{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};check(perf147.cpu("xrReleaseSwapchainImage",[&](){return frameResult116(api.ReleaseSwapchainImage(wristEye.swap,&release));}),"WristRelease");
     wristEye.acquired=wristEye.waited=false;wristFrame=frame;wristWidth=r.width;wristHeight=r.height;
-    if(frame<=5||frame%120==0)log("WRIST frame="+std::to_string(frame)+" generation="+std::to_string(generation)+" rect="+std::to_string(r.x)+","+std::to_string(r.y)+","+std::to_string(r.width)+","+std::to_string(r.height));
+    if(frame<=5)log("WRIST frame="+std::to_string(frame)+" generation="+std::to_string(generation)+" rect="+std::to_string(r.x)+","+std::to_string(r.y)+","+std::to_string(r.width)+","+std::to_string(r.height));
 }
 bool wrist_layer(XrCompositionLayerQuad&q,bool geometryOnly=false){
     if(!geometryOnly&&!gx_ui_visibility::enabled(uiVisibility,gx_ui_visibility::Map))return false;

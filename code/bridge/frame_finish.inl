@@ -94,17 +94,7 @@
         const bool subtitlesFirst=haveSubtitles&&overlayState.visible;
         if(subtitlesFirst)layers[count++]=reinterpret_cast<const XrCompositionLayerBaseHeader*>(&subtitles);
         missingMenu115=overlayState.visible&&overlayState.version==3;
-        if(menuReserve){
-            if(overlayState.version==3){
-                if(perf147.cpu("native_menu_layer",[&](){return native_menu_layer(options);})){layers[count++]=reinterpret_cast<const XrCompositionLayerBaseHeader*>(&options);missingMenu115=false;}
-            }else{
-            perf147.cpu("upload_overlay",[&](){upload_overlay();});options.space=head_space;options.eyeVisibility=XR_EYE_VISIBILITY_BOTH;
-            options.layerFlags=XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT|XR_COMPOSITION_LAYER_UNPREMULTIPLIED_ALPHA_BIT;
-            options.subImage.swapchain=overlayEye.swap;options.subImage.imageRect.extent={gx_ui::Width,gx_ui::Height};
-            options.pose.orientation.w=1;options.pose.position={0,0,-1.4f};options.size={1.04f,1.04f*static_cast<float>(gx_ui::Height)/static_cast<float>(gx_ui::Width)};
-            layers[count++]=reinterpret_cast<const XrCompositionLayerBaseHeader*>(&options);
-            }
-        }
+        if(menuReserve&&overlayState.version==3&&perf147.cpu("native_menu_layer",[&](){return native_menu_layer(options);})){layers[count++]=reinterpret_cast<const XrCompositionLayerBaseHeader*>(&options);missingMenu115=false;}
         XrCompositionLayerQuad menuHands[4]={};
         const unsigned aboveMenu=subtitlesFirst?uiMaxLayers:beforeSubtitles;
         if(menuReserve&&overlayState.version==3&&!missingMenu115&&count<aboveMenu){
@@ -124,6 +114,6 @@
 #endif
         perf147.cpuRecord(frame,generation,cancel?"cancel":"finish",timing.predictedDisplayTime,timing.predictedDisplayPeriod,timing.shouldRender!=0,perfStart147,Perf147::now());
         LARGE_INTEGER qpc;QueryPerformanceCounter(&qpc);
-        if(!compact_logging||frame<=5||frame%120==0)log("FRAME id="+std::to_string(frame)+" generation="+std::to_string(generation)+" display_time="+std::to_string(timing.predictedDisplayTime)+" qpc="+std::to_string(qpc.QuadPart)+" copies="+std::to_string(copied)+" layers="+std::to_string(ei.layerCount)+" mode="+(scopePanel.active?"SCOPE":panel?"MENU":theatre.active?"THEATRE":"WORLD")+" projection="+(world?"1":"0")+" subtitles="+(haveSubtitles?"1":"0")+
+        if(!compact_logging||frame<=5||frame%3600==0)log("FRAME id="+std::to_string(frame)+" generation="+std::to_string(generation)+" display_time="+std::to_string(timing.predictedDisplayTime)+" qpc="+std::to_string(qpc.QuadPart)+" copies="+std::to_string(copied)+" layers="+std::to_string(ei.layerCount)+" mode="+(scopePanel.active?"SCOPE":panel?"MENU":theatre.active?"THEATRE":"WORLD")+" projection="+(world?"1":"0")+" subtitles="+(haveSubtitles?"1":"0")+
             " wanted="+(wanted.subImage.swapchain?"1":"0")+" map="+(mapVisible?"1":"0"));
     }

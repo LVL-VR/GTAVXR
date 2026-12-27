@@ -1,7 +1,7 @@
 #pragma once
-// Build141 E CONTRACT (frozen by Claude before delegation; implementation lives in sniper_eye.h).
+// Eye selection contract implemented in sniper_eye.h.
 // Monocular sniper presentation POLICY only: which eye shows the telescopic image. Pure, VS2012-compatible,
-// no game/runtime/XR state. User brief: Right / Left / Auto (Nearest); Auto picks the eye nearest the ocular
+// no game/runtime/XR state. Right / Left / Auto (Nearest); Auto picks the eye nearest the ocular
 // when support starts and KEEPS it for that hold; recomputed only after release + new support. No eye tracking.
 #include "../physics/physics_contact.h"
 namespace gx_sniper_eye
@@ -21,8 +21,8 @@ enum Eye
     EYE_RIGHT = 1,
     EYE_NONE = 2
 };
-// Persisted value -> Setting. Unknown/out-of-range values -> fallback (caller passes the implementation default; the
-// user has NOT chosen a default yet, so it must never be presented as an accepted choice).
+// Persisted value -> Setting. Unknown/out-of-range values -> fallback (caller passes the implementation default
+// when there is no valid saved preference).
 inline unsigned parseSetting(int stored, unsigned fallback);
 // Short EN/ES labels and one-line help for the VR menu (static strings, never NULL for a valid Setting).
 inline const char* settingLabel(unsigned setting, bool spanish);

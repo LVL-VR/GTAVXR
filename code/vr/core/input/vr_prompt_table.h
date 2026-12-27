@@ -2,7 +2,7 @@
  
  
 //   pad level  : the base Quest -> pad layout (xr/locomotion.h Mapping: A/B/X/Y, stick clicks, grips = LB/RB, triggers =
-//                LT/RT, short Menu = Start, Menu + X = Back, both stick clicks + right stick = D-pad), after the user's 165
+//                LT/RT, short Menu = Start, Menu + X = Back, both stick clicks + right stick = D-pad).
  
 //                (input/phone_controls.h).
  

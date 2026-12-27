@@ -42,7 +42,7 @@ Creating a profile requires a name and an available game version. If neither the
 | **This app / Update** | Installs the Suite for its shortcuts, checks official GitHub Releases, and opens the available release for download. It offers to verify the downloaded EXE when a SHA-256 is available. The downloaded EXE then installs itself with **Update GTAVXR**. [Update and keep your data](INSTALLATION.md#update-and-keep-your-data) |
 | **Previous portable copy** | Selects an earlier standalone launcher that the Suite recognizes so you can replace or remove that copy. Use **Update GTAVXR** for the managed launcher used by your shortcuts. [Update and keep your data](INSTALLATION.md#update-and-keep-your-data) |
 | **SteamVR menu key** | Selects F7, F9, F11, or Off for the keyboard shortcut used when SteamVR is active. F9 is the default. |
-| **Remove GTAVXR completely** | Removes the identified Suite libraries, the installed launcher and its shortcuts. Review both lists before confirming. [What is kept](INSTALLATION.md#remove-gtavxr-completely) |
+| **Remove GTAVXR completely** | Removes the listed Suite libraries, the installed launcher and its shortcuts, and the running launcher even if it is a portable copy. Review both lists before confirming. [What is kept](INSTALLATION.md#remove-gtavxr-completely) |
 | **Developer mode** | Shows additional development tools. The standard workflow covers installation, updates, and play. |
 
 ## Choose where the Suite stores its data

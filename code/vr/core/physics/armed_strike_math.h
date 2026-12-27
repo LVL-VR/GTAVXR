@@ -1,11 +1,11 @@
 #pragma once
-// Build142 F4 CONTRACT (frozen by Claude before delegation; implementation goes in armed_strike_math.h, which includes
-// strike_math.h and only ADDS to it). Pure math/policy, VS2012-compatible (no C++14), NO game/runtime state, NO
+// Armed strikes extend strike_math.h with pure math and policy.
+// Compatible with VS2012. No game state or
 // PLANCK/HIGGS code. Units: metres, seconds, m/s, rad/s.
 //
  
-// (gx_hand_motion::pointMotion valid only |v|<=12, gx_physical138::speedStrike own<=12 / relative<=14 m/s and the
-// free-endpoint gx_strike::Episode), so fast bat-tip swings were discarded and a NPC kept against the arm never
+// Earlier velocity checks (12 m/s hand speed and 14 m/s relative speed) combined with the
+// free-endpoint episode check discarded fast bat-tip swings. An NPC held against the arm never
 // "separated". 16 swept bat hits -> 0 damage. The knife never produced a contact (likely no phBound leaf).
 // 142 glue will use gx_planck141::classify + gx_planck141::HitGate for weapons and the additions below.
 #include "strike_math.h"

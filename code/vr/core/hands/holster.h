@@ -21,7 +21,7 @@ inline bool nearShoulder(const GxPose& head, const GxPose& hand, unsigned side)
            dx * dx + dy * dy + dz * dz < .39 * .39;
 }
  
-// hacer el gesto con la mano vacia ... el ultimo arma que tuve en esa mano"): a grip pressed at the holster and released within
+// A grip pressed at the holster and released within
 // TAP_S without a selection is a tap (tapped, tapHand).
  
 // wheel opens AT the press again, as before 160. A release within TAP_S with no stick selection and no click closes it as a
@@ -47,7 +47,7 @@ class Wheel
     bool barrier_, click_;
     int seatHand115_;
     // build161 B: when the open wheel can still become a tap (opened at a timed press, nothing selected yet), since when
-    // per-hand grip level of the last update (a gesture starts only on a grip PRESS at the holster, Codex reviewAH160 R4)
+    // per-hand grip level of the last update (a gesture starts only on a grip PRESS at the holster)
     bool tapCandidate_;
     double openedAt_;
     bool gripHigh_[2];
@@ -171,7 +171,7 @@ class Wheel
                     open(h, count, i);
                     out.opened = out.consume = true;
                     // a stick already deflected at the press is a selection, never a tap (reviewAH160 R7)
-                    // build161 v2 (Codex reviewABC161): a click held at the press is a selection too
+                    // a click held at the press is a selection too
                     tapCandidate_ =
                         now >= 0 && x * x + y * y < .55 * .55 && !(i.buttons & (h ? GX_RCLICK : GX_LCLICK));
                     openedAt_ = now;
@@ -193,7 +193,7 @@ class Wheel
             tapCandidate_ = false;
         if (i.grip[hand_] < .25)
         {
-            // build161 v2 (Codex reviewABC161): a stick deflection or a click in the release frame itself is no tap
+            // a stick deflection or a click in the release frame itself is no tap
             const double rx = i.stick[hand_][0], ry = i.stick[hand_][1];
             const bool releaseInput =
                 rx * rx + ry * ry >= .55 * .55 || (i.buttons & (hand_ ? GX_RCLICK : GX_LCLICK)) != 0;

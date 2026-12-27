@@ -1,19 +1,19 @@
 #pragma once
-// build151 P3 (plan approval 2026-10-19 "APRUEBO +P1, P2, Y P3"; build149 wish: "las escopetas ... la corredera ... yo lo tenga que
-// deslizar fisicamente al disparar"): a pump-action shotgun must be pumped by the free hand after every shot. Parts model:
-//   READY (shell chambered) -> shot -> NEED_PUMP (spent shell in the chamber, the fore-end glows) -> the free hand grips the
-//   fore-end (HELD; it rides the hand along the barrel) -> full stroke back = the shell flies out -> forward again = the next
+// After a shot, the free hand cycles the pump. Parts model:
+
+// After firing, the spent shell remains in the chamber and the fore-end glows.
+// Pull the fore-end back to eject the spent shell. Push it forward to chamber the next round.
  
-// Fire needs READY with the fore-end forward and not held. A pump while READY ejects a live shell (no ammo change: native ammo is
+// Fire requires READY, with the fore-end forward and released.
  
-// Self-review (Sol 151-4 partial finding, verified): letting go at the BACK of the stroke leaves the fore-end parked back (shown
+// Releasing at the back of the stroke leaves the fore-end parked back (shown
 // back, fire blocked); only grabbing it again and pushing it forward chambers. A grab of a parked fore-end starts at the back.
  
 // the free hand takes ONE shell at the torso (it glows in the hand), brings its tip to the loading port under the receiver
 // (aligned with the tube), pushes it in = exactly one shell into the gun (the glue's native clip transaction, from the reserve
-// only, never beyond the clip size); repeat per shell. An EMPTY gun loaded this way still needs the pump to chamber (the fore-end
+// only, up to capacity). Pump after loading an empty shotgun.
  
-// build152 (plan "APRUEBO EL PLAN 152": shotguns complete): `semi` = a semi-automatic tube shotgun (Combat, Sweeper): a shot
+// A semi-automatic tube shotgun (Combat, Sweeper)
 // needs no pump; the charging part (lever/handle) springs back forward when let go; it must be charged only after the gun ran
 // empty and shells were loaded (EMPTY -> shell in -> NEED_PUMP -> charge back + release -> READY).
  
@@ -101,7 +101,7 @@ struct Output
     bool captureBack, parkedBack;
     // build156: the fore-end is held by the supporting hand (the glue keeps SUPPORT and draws the hand on the fore-end)
     bool support;
-    // build160 B (Codex reviewAH160 R8): the stroke reached the back this update, even when another event (a shot) took `event`
+    // the stroke reached the back this update, even when another event (a shot) took `event`
     bool backEdge;
     Output()
         : state(READY), held(false), event(NO_EVENT), blockFire(false), claimFree(false), capture(false),

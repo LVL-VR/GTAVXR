@@ -89,7 +89,7 @@ public:
   m.setTitle("Damage Packs");int handle=0;uint32_t model=0;if(!ped(handle,model)){unavailable(m,"Use Back to return.");return true;}
   std::vector<unsigned>&applied=packs_[handle];bool ok=true;
   for(unsigned i=0;i<PedDamagePackCount;++i){bool active=false;for(size_t k=0;k<applied.size();++k)active=active||applied[k]==i;
-   if(m.add(PedDamagePacks[i],ActionRow,"")&&m.event()==Accept){
+   if(m.add(spacedName(PedDamagePacks[i]),ActionRow,"")&&m.event()==Accept){
     if(!active){ok=pack(handle,i)&&ok;if(ok){applied.push_back(i);active=true;}}
     else {// source: reset visible damage, then re-apply every other tracked pack
      const uint64_t arg=static_cast<uint32_t>(handle);ok=call(source_replenish::RESET_PED_VISIBLE_DAMAGE,&arg,1)&&ok;

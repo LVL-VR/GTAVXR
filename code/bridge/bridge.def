@@ -6,7 +6,6 @@ EXPORTS
     GTAVXR_LocateAim @5
     GTAVXR_LocateHands @6
     GTAVXR_ReadInput @7
-    GTAVXR_SetMenuAppearance @8
     GTAVXR_SetMenuPanel @9
     GTAVXR_SetNativeRumble @10
     GTAVXR_SetOverlay @11

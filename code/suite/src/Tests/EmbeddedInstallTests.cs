@@ -246,6 +246,12 @@ namespace GtavxrSuite {
                 VerifyFiles(env.GameDir,layer.State().files);
                 passed.Add("fresh installation recovers the complete base from the durable journal");
             }
+            // Unrelated files must survive installation and updates.
+            string locks=Path.Combine(env.DevRepo,"local-cache","locks"),reserved=Path.Combine(locks,"external.lock");
+            Directory.CreateDirectory(locks);Directory.CreateDirectory(Path.Combine(env.DevRepo,"work"));
+            File.WriteAllText(Path.Combine(env.DevRepo,"work","status.json"),"{}");
+            File.WriteAllText(reserved,"{\"owner\":\"external\",\"resource\":\"fixture\"}");
+            string reservedHash=SafeFs.Hash(reserved);
             string profileId=session.InstallEmbedded(null,null,CancellationToken.None);
             var version=library.Version(EmbeddedRelease.VersionId);
             Check(version.embedded_release && layer.State().files.Count==1102 && version.runtime.Count==EmbeddedRelease.InstalledRuntime.Length,"full base and runtime");
@@ -268,7 +274,7 @@ namespace GtavxrSuite {
                 var imports=new Importers(env);
                 string id=imports.ImportArchive(optionalArchive).id;
                 Check(imports.ImportArchive(optionalArchive).id==id,"MVGA import is idempotent");
-                passed.Add("Mods > Add reproduces the optional MVGA profile from the original user's ZIP");
+                passed.Add("Mods > Add reproduces the optional MVGA profile from the original archive");
             }
             if(mvgaFixtures!=null) {
                 var imports=new Importers(env);
@@ -299,6 +305,8 @@ namespace GtavxrSuite {
             Check(layer.State().files.Count==1134 && layer.State().mods.Contains(mvga.id),"MVGA activation");
             Check(SafeFs.Hash(calibration)==calibrationHash && SafeFs.Hash(save)==saveHash,"profile and player data preserved");
             passed.Add("reopen and activate optional MVGA without changing saves/calibration");
+            Check(SafeFs.Hash(reserved)==reservedHash&&Directory.GetFiles(locks).Length==1,"foreign lock untouched");
+            passed.Add("a foreign lock does not block installation or updates");
 
             // Observe the normal Play process request while refusing to start it. No game process is created.
             string runtimeStub=SafeFs.Under(fresh,"openxr/fixture.dll");

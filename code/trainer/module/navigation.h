@@ -2,16 +2,25 @@
 #include "menu_transport.h"
 #include <stdint.h>
 // Menyoo PC navigation contract (MAFINS, GPL-3.0-or-later):
-// Menu.cpp AddOption/AddBreak use GTA_MAXOP=14, GTA_SCROLLOP=8,
-// GTA_BETOP=6; Up/Down skip breaks, with per-page selection history.
+// Up/Down skip breaks, with per-page selection history.
 // Pure policy shared by the VR menu and trainer, no game/OS input injection.
 namespace menyoo_vr {
-enum { VisibleRows=14, HistoryCapacity=100 };
-inline unsigned windowOffset(unsigned selected,unsigned count){
- if(count<=VisibleRows)return 0;
+// The iFruit XR page shows seven rows beside its card; the VR menu sends windows of its own.
+enum { VisibleRows=7, HistoryCapacity=100 };
+inline unsigned windowOffset(unsigned selected,unsigned count,unsigned rows=VisibleRows){
+ if(count<=rows)return 0;
  if(selected>=count)selected=count-1;
- const unsigned proposed=selected>=7?selected-7:0;
- return proposed<count-VisibleRows?proposed:count-VisibleRows;
+ const unsigned proposed=selected>=rows/2?selected-rows/2:0;
+ return proposed<count-rows?proposed:count-rows;
+}
+// Once a page is open its window only moves when the selection reaches an edge, so the rows
+// stay still under a pointing hand. margin: rows the stick keeps in sight beyond the selection.
+inline unsigned keepWindow(unsigned offset,unsigned selected,unsigned count,unsigned rows,unsigned margin){
+ if(count<=rows)return 0;
+ if(selected>=count)selected=count-1;
+ if(selected<offset+margin)offset=selected>margin?selected-margin:0;
+ else if(selected+margin+1>offset+rows)offset=selected+margin+1-rows;
+ return offset<count-rows?offset:count-rows;
 }
 inline bool selectable(const Row&r){return r.enabled&&r.kind!=BreakRow;}
 inline bool moveSelection(const std::vector<Row>&rows,unsigned&selected,int direction){

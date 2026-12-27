@@ -93,7 +93,7 @@ namespace GtavxrSuite {
 
         public string SettingsFile{get{return SafeFs.Under(DataRoot,"settings.json");}}
         public SuiteSettings LoadSettings() {
-            // English by default (user 2026-10-22); a language the player already chose is kept.
+            // English by default; a language the player already chose is kept.
             if(!File.Exists(SettingsFile))return new SuiteSettings{schema="gtavxr-suite2-settings-v1",language="en",openxr_runtime=XrRuntimes.Auto};
             var s=Json.Read<SuiteSettings>(SettingsFile);
             if(s.schema!="gtavxr-suite2-settings-v1")throw new InvalidDataException("Unknown settings file");
@@ -104,7 +104,6 @@ namespace GtavxrSuite {
         }
         public void SaveSettings(SuiteSettings s){s.schema="gtavxr-suite2-settings-v1";Json.Atomic(SettingsFile,s);}
         public string Dir(string relative){string p=SafeFs.Under(DataRoot,relative);Directory.CreateDirectory(p);return p;}
-        public bool DevHost{get{return DevRepo!=null&&File.Exists(Path.Combine(DevRepo,"work","AGENT_LEASE.json"));}}
     }
 
     // Finds the game, the saves folder, the headset runtime and the development repository without asking.
@@ -164,7 +163,7 @@ namespace GtavxrSuite {
         }
         public static string DevRepo(){
             string p=Env.DefaultRepo;
-            return File.Exists(Path.Combine(p,"work","AGENT_LEASE.json"))?p:null;
+            return Directory.Exists(Path.Combine(p,"local-cache","play"))?p:null;
         }
     }
 }

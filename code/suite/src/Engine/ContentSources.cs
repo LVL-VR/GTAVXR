@@ -21,7 +21,10 @@ namespace GtavxrSuite {
         // 3: merged .ymt whose root GTA reads only as binary PSO are served only to versions listing it in pso_xml.
         // 4: rebuild cached profiles with the streaming ID limits for Building and Dummy Object.
         // 5: map-content Dummy Object minimum, including Online Maps; old overlays are rebuilt.
-        public const string Engine="content-engine-5";
+        // 6: the key names the game's own archives as they are now; a file GTA cannot stream is never served.
+        public const string Engine="content-engine-6";
+        // The archives the merge starts from. OpenIV or a store's file check rewrites them without changing the version.
+        internal static readonly string[] Bases={"common.rpf","update/update.rpf","update/update2.rpf"};
         // GTA's game heap for a session that serves a content profile: World of Variety Plus pools do not fit the source's
         // 474 MB (Suite session 20261103T050457, "Error allocating ... in heap 0"). The script host v2 EXE reads it
         // (core/game_heap.h, 474..2000 MB); older EXEs ignore the argument.
@@ -217,6 +220,10 @@ namespace GtavxrSuite {
         public string Key(ContentPlan plan,VersionManifest v){
             var sb=new StringBuilder(Engine).Append('\n').Append(plan.Canon).Append('\n').Append("online_maps=").Append(plan.Options.OnlineMaps?"1":"0").Append('\n');
             foreach(var kv in (v.retail??new Dictionary<string,string>()).OrderBy(x=>x.Key,StringComparer.Ordinal))sb.Append(kv.Key).Append('=').Append(kv.Value).Append('\n');
+            foreach(string name in Bases){
+                var f=new FileInfo(SafeFs.Under(env.GameDir,name));
+                sb.Append("base ").Append(name).Append(' ').Append(f.Exists?f.Length+" "+f.LastWriteTimeUtc.Ticks:"-").Append('\n');
+            }
             foreach(string root in (v.pso_xml??new List<string>()).OrderBy(x=>x,StringComparer.Ordinal))sb.Append("pso_xml ").Append(root).Append('\n');
             foreach(string id in plan.Sources){var m=lib.Mod(id);foreach(var f in m.files)sb.Append(id).Append(' ').Append(f.path).Append(' ').Append(f.sha256).Append('\n');}
             using(var h=System.Security.Cryptography.SHA256.Create())return BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(sb.ToString()))).Replace("-","");

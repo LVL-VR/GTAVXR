@@ -3,6 +3,7 @@
 #include "submenu_policy.h"
 #include "visible_names.h"
 #include "localization.h"
+#include "row_glyphs.h"
 #include <string>
 #include <vector>
 #include <stdio.h>
@@ -17,7 +18,9 @@ struct Row {std::string label,value,help;Kind kind;int submenu;bool enabled,icon
  Icon iconTrue,iconFalse;float rotationTrue,rotationFalse;
  // Vehicle Spawner preview sprite for the selected row (empty dictionary = "No preview available").
  bool preview;std::string previewDict,previewTexture;
- Row():kind(ActionRow),submenu(-1),enabled(true),iconCondition(false),iconTrue(NoIcon),iconFalse(NoIcon),rotationTrue(0),rotationFalse(0),preview(false){}
+ char glyph; // icon of what the row does, 0 without one
+ unsigned swatch; // 0x1RRGGBB, 0 without one
+ Row():kind(ActionRow),submenu(-1),enabled(true),iconCondition(false),iconTrue(NoIcon),iconFalse(NoIcon),rotationTrue(0),rotationFalse(0),preview(false),glyph(0),swatch(0){}
 };
 inline Feature namedFeature(const std::string&name){
  if(name=="Total Cash")return TotalCash;
@@ -43,13 +46,20 @@ inline Feature namedFeature(const std::string&name){
  if(name=="Ped Gun")return PedGun;if(name=="Object Gun")return ObjectGun;if(name=="Vehicle Gun")return VehicleGun;
  if(name=="Object & Vehicle Gun")return ObjectAndVehicleGun;
  if(name=="Clock (System Time)")return SystemClock;if(name=="Sync With System Time"||name=="Sync with System Time")return SyncSystemClock;
- if(name=="Language")return Language;if(name=="Theme"||name=="Themes")return Theme;if(name=="Colour Selector"||name=="Menu Colours")return ColourSelector;
+ if(name=="Language")return Language;
  if(name=="Reset Toggles (Most Of Them)"||name=="Reset Toggles")return ResetToggles;if(name=="Reset All Cheats")return ResetAllCheats;
  return Ordinary;
 }
 inline std::string plainName(const std::string&label){
  std::string out;bool tag=false;for(size_t i=0;i<label.size();++i){if(label[i]=='~'){tag=!tag;continue;}if(!tag)out+=label[i];}return out;
 }
+// Names as a player reads them: no part codes in brackets and no dashes around a heading.
+inline std::string tidyName(std::string s,bool heading){
+ if(heading){const size_t a=s.find_first_not_of('-');if(a!=std::string::npos)s=s.substr(a,s.find_last_not_of('-')-a+1);}
+ const size_t open=s.rfind(" [");if(open!=std::string::npos&&open&&s[s.size()-1]==']')s.resize(open);
+ return s;
+}
+inline std::string spacedName(std::string s){for(size_t i=0;i<s.size();++i)if(s[i]=='_')s[i]=' ';return s;}
 class Transport {
  Item context_;unsigned selected_;Event event_;bool previousAllowed_;int destination_;
  const char*(*routeSymbol_)(int);
@@ -68,12 +78,14 @@ public:
   if(routeSymbol_&&submenu>=0)item=targetItem(item,routeSymbol_(submenu));
   previousAllowed_=decide(item)==Keep;
   if(!previousAllowed_)return false;
-  Row row;row.label=localized(visibleName(name),language_);row.kind=kind;row.value=localized(visibleName(value),language_);row.submenu=submenu;rows.push_back(row);
+  Row row;row.label=tidyName(localized(visibleName(name),language_),kind==BreakRow);row.kind=kind;row.value=localized(visibleName(value),language_);row.submenu=submenu;row.glyph=submenu<0&&kind!=BreakRow?rowGlyph(name.c_str()):0;rows.push_back(row);
   const bool selected=rows.size()-1==selected_;
   if(selected&&event_==Accept&&submenu>=0)destination_=submenu;
   return selected;
  }
  void description(const std::string&help){if(previousAllowed_&&!rows.empty())rows.back().help=localized(visibleName(help),language_);}
+ // The exact colour the row stands for.
+ void swatch(int r,int g,int b){if(previousAllowed_&&!rows.empty())rows.back().swatch=0x1000000u|unsigned(r&255)<<16|unsigned(g&255)<<8|unsigned(b&255);}
  void icons(bool condition,Icon on,Icon off,float rotationOn=0,float rotationOff=0){
   if(previousAllowed_&&!rows.empty()){Row&r=rows.back();r.iconCondition=condition;r.iconTrue=on;r.iconFalse=off;r.rotationTrue=rotationOn;r.rotationFalse=rotationOff;}
  }

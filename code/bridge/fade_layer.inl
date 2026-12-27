@@ -17,7 +17,7 @@ bool fade_layer(XrCompositionLayerQuad&q){
     q.layerFlags=XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT|XR_COMPOSITION_LAYER_UNPREMULTIPLIED_ALPHA_BIT;
     q.subImage.swapchain=fadeEye.swap;q.subImage.imageArrayIndex=0;q.subImage.imageRect.offset={0,0};q.subImage.imageRect.extent={int(w),int(h)};
     q.pose.orientation={0,0,0,1};q.pose.position={0,0,-.2f};q.size={1.2f,1.2f}; // ~143 degrees at 20 cm: past the Quest field of view
-    if(frame<=5||frame%600==0)log("VIEW_FADE frame="+std::to_string(frame)+" alpha="+std::to_string(alpha));
+    if(frame<=5)log("VIEW_FADE frame="+std::to_string(frame)+" alpha="+std::to_string(alpha));
     return true;
 }
 void close_fade_layer(){close_ui_eye(fadeEye);fadeSource.Reset();fadeByte=256;fadeAlpha=0;}

@@ -281,11 +281,11 @@ public:
    if(d){f=(f+d+10)%10;paint(rgbMode_+1,finish[f].paint,-1);if(rgbMode_==0)sn::SET_VEHICLE_CUSTOM_PRIMARY_COLOUR(v,r,g,b);else sn::SET_VEHICLE_CUSTOM_SECONDARY_COLOUR(v,r,g,b);}}
   int*c[3]={&r,&g,&b};const char*n[3]={"Red","Green","Blue"};
   for(int i=0;i<3;++i){sprintf_s(t,"%d",*c[i]);const int d=stepper(m,n[i],t);if(d){*c[i]=(*c[i]+d+256)%256;setRgb(r,g,b);}}
-  static int hud=0;const bool hudChosen=m.add("HUD Colour",ChoiceRow,customs::HUD_COLOURS[hud]);m.description("Picks a colour from the game's HUD colour presets.");
+  static int hud=0;const bool hudChosen=m.add("HUD Colour",ChoiceRow,spacedName(customs::HUD_COLOURS[hud]));m.description("Picks a colour from the game's HUD colour presets.");
   if(hudChosen&&(m.event()==Left||m.event()==Right))hud=(hud+(m.event()==Right?1:-1)+216)%216;
   else if(hudChosen&&m.event()==Accept){int a=0;sn::GET_HUD_COLOUR(hud,&r,&g,&b,&a);setRgb(r,g,b);}
-  m.add("---Presets---",BreakRow,"");
-  for(int i=0;i<13;++i){const customs::Preset&p=customs::NEON_PRESETS[i];if(tick(m,p.name,r==p.r&&g==p.g&&b==p.b,TickIcon))setRgb(p.r,p.g,p.b);}
+  m.add("---Ready Colours---",BreakRow,"");
+  for(int i=0;i<13;++i){const customs::Preset&p=customs::NEON_PRESETS[i];const bool chosen=tick(m,p.name,r==p.r&&g==p.g&&b==p.b,TickIcon);m.swatch(p.r,p.g,p.b);if(chosen)setRgb(p.r,p.g,p.b);}
   return true;
  }
  bool wheelsPage(Transport&m){
@@ -318,7 +318,7 @@ public:
  }
  bool neonsPage(Transport&m){
   if(!valid())return true;const int v=target_;m.setTitle(tw::text("PIM_PVEO_004","Neons Lights"));
-  const char*sides[4]={"Left","Right","Front","Back"};
+  const char*sides[4]={"Left","Right","Front","Rear Side"};
   for(int i=0;i<4;++i){neonState_[i]=sn::GET_VEHICLE_NEON_ENABLED(v,i);if(tick(m,sides[i],neonState_[i])){neonState_[i]=!neonState_[i];sn::SET_VEHICLE_NEON_ENABLED(v,i,neonState_[i]);}}
   if(m.add("Set Colour",ActionRow,"",ids_.rgb)&&m.event()==Accept)rgbMode_=2;
   if(toggle(m,"Neon RGB",neonRgb_,"Cycles the neon colour."))neonRgb_=!neonRgb_;

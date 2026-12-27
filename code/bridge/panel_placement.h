@@ -1,6 +1,6 @@
 #pragma once
-// build167 items 1/2 (user 2026-10-29 "QUE EL VEHICULO IGUAL TENGA UN PANEL PARA ELEMENTOS HUD Y PODER MOVERLOS CON LA MANO COMO
-// EN LAS MUNECAS ASI PUEDO PONERLO EN EL TABLERO O ENCIMA DE LA RADIO COMO GPS"): where each HUD panel is drawn. Shared by the
+// HUD panels support a seat-relative anchor and a user-defined offset.
+// The game and OpenXR bridge use the same placement contract.
 // EXE (ui/panel_placement.h) and the bridge (source-v15 panel_placement.h, same bytes except the bridge.h include line).
 // DEFAULT = the panel's own placement of today (wrist profiles, element profiles); any other anchor replaces only its pose:
 // pose = anchor pose (OpenXR LOCAL space) * offset, size * scale; face = the quad turns its front to the head.

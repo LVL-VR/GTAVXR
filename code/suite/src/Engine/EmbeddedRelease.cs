@@ -36,12 +36,13 @@ namespace GtavxrSuite {
         const string Resource = "GtavxrSuite.Distribution.Bundle";
         const int MiB = 1024 * 1024;
         const string Exe = "GTAVXR_SourceBaseline.exe";
-        const string ReleaseName = "embedded-gtavxr-1-1-0";
+        const string ReleaseName = "embedded-gtavxr-1-1-1";
         const string BaseHash = "677E4E355CFBDB13273B1D992407E3C261B3A108DC4DD5C8A0C4C1DA651802E5";
-        const string TargetHash = "D568D2EAEBDCC5D0B99B6149A705B94F1CA4F6E821AF5A87109CBA1C635E7AB5";
+        const string TargetHash = "EFCDAD0F3083815D228CDF76810C1041DDA23697CAD968DD0DD4D9FB4D6CE9A1";
         const string CodecHash = "8F07E1112ED283E5CD2798833E9A3C32D8961381BC36DA04AF57A1B0CA9BD40B";
         const string Table = "scripthost/ScriptHookVDotNet.gtavxr-memory.txt";
-        internal const string VersionId = "gtavxr-1-1-0";
+        internal const string VersionId = "gtavxr-1-1-1";
+        internal const string Release110Id = "gtavxr-1-1-0";
         internal const string Release105Id = "gtavxr-1-0-5";
         internal const string Release104Id = "gtavxr-1-0-4";
         internal const string Release103Id = "gtavxr-1-0-3";
@@ -49,11 +50,11 @@ namespace GtavxrSuite {
         internal const string PreviousVersionId = "gtavxr-1-0-0";
 
         internal static bool HasSessionFixes(string versionId){
-            return versionId==VersionId||versionId=="gtavxr-1-0-6"||versionId=="gtavxr-1-0-7"||versionId=="gtavxr-1-0-8"||versionId=="gtavxr-1-0-9"||versionId==Release105Id||versionId==Release104Id||versionId==Release103Id||versionId==Release102Id||versionId=="gtavxr-1-0-1";
+            return versionId==VersionId||versionId==Release110Id||versionId=="gtavxr-1-0-6"||versionId=="gtavxr-1-0-7"||versionId=="gtavxr-1-0-8"||versionId=="gtavxr-1-0-9"||versionId==Release105Id||versionId==Release104Id||versionId==Release103Id||versionId==Release102Id||versionId=="gtavxr-1-0-1";
         }
         // Earlier embedded releases this one recognizes (published or local candidates), for migration.
         internal static bool KnownEarlier(string versionId){
-            return versionId=="gtavxr-1-0-6"||versionId=="gtavxr-1-0-7"||versionId=="gtavxr-1-0-8"||versionId=="gtavxr-1-0-9"||versionId==Release105Id||versionId==PreviousVersionId||versionId=="gtavxr-1-0-1"||versionId==Release102Id||versionId==Release103Id||versionId==Release104Id;
+            return versionId==Release110Id||versionId=="gtavxr-1-0-6"||versionId=="gtavxr-1-0-7"||versionId=="gtavxr-1-0-8"||versionId=="gtavxr-1-0-9"||versionId==Release105Id||versionId==PreviousVersionId||versionId=="gtavxr-1-0-1"||versionId==Release102Id||versionId==Release103Id||versionId==Release104Id;
         }
         internal static bool UsesStoryData(string versionId){
             return HasSessionFixes(versionId)||versionId==PreviousVersionId;
@@ -74,6 +75,8 @@ namespace GtavxrSuite {
             return version.embedded_release&&version.files!=null&&
                 version.files.Any(a=>a!=null&&a.path==Exe&&
                     (version.id==VersionId&&a.sha256==TargetHash||
+                     version.id==Release110Id&&a.sha256=="D568D2EAEBDCC5D0B99B6149A705B94F1CA4F6E821AF5A87109CBA1C635E7AB5"||
+                     version.id==Release110Id&&a.sha256=="A7B57A970B1E893D1743C226719311115C97D998618C521DE881DEB3FA111A1D"||
                      version.id=="gtavxr-1-0-6"&&a.sha256=="CC97D9BC0AC21472058CCE850AACE4E7D791FC67B9D4FA583CAAF55BF937CBD5"||
                      version.id=="gtavxr-1-0-8"&&a.sha256=="151B465B5B05148DFCB681AEAAAEAA750C40CC04CF0246EA1E4CD213A52B96FF"||
                      version.id=="gtavxr-1-0-8"&&a.sha256=="2D4B978F2F63121E75BA33B7F9B4EAACD87ED83E658480E74AA502C3DAA779D6"||
@@ -102,7 +105,7 @@ namespace GtavxrSuite {
             var names = listed.Where(f => f != null && !String.IsNullOrEmpty(f.path)).Select(f => f.path).ToList();
             foreach (var twice in names.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
                 gaps.Add(twice.Key + " (listed twice)");
-            IEnumerable<string> required = (version.id == VersionId || version.id == "gtavxr-1-0-6" || version.id == "gtavxr-1-0-7" || version.id == "gtavxr-1-0-8" || version.id == "gtavxr-1-0-9" || version.id == Release105Id) ? InstalledRuntime
+            IEnumerable<string> required = (version.id == VersionId || version.id == Release110Id || version.id == "gtavxr-1-0-6" || version.id == "gtavxr-1-0-7" || version.id == "gtavxr-1-0-8" || version.id == "gtavxr-1-0-9" || version.id == Release105Id) ? InstalledRuntime
                 : version.launch != null && version.launch.session_mode == "suite"
                     ? new[] { "gtavxr_native_openxr.dll", "openxr_loader.dll" } : new[] { "gtavxr_native_openxr.dll" };
             var have = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);

@@ -47,7 +47,7 @@ Open **Settings → Suite data → Open folder**. For the default location, you 
 
 **Crash around an interior.** Version 1.0.5 introduced a fix for a crash when adjacent interiors share a portal and one of them unloads. If a crash still occurs, note the location, whether you were entering or leaving an interior, and which mods were enabled. Keep the session logs and the local minidump if one was written. [What to include in a report](#report-a-problem)
 
-**Access is denied when you press Play after quitting GTA.** [Update to 1.1.0](INSTALLATION.md#update-and-keep-your-data) if you are on an older version. The Suite ignores confirmed exited processes that Windows still lists. If it says GTA is running, wait for the session to finish closing before you retry. File permission errors that name a path still follow the [installation recovery steps](#access-denied-during-installation).
+**Access is denied when you press Play after quitting GTA.** [Update to 1.1.1](INSTALLATION.md#update-and-keep-your-data) if you are on an older version. The Suite ignores confirmed exited processes that Windows still lists. If it says GTA is running, wait for the session to finish closing before you retry. File permission errors that name a path still follow the [installation recovery steps](#access-denied-during-installation).
 
 ## Headset and controllers
 

@@ -172,7 +172,7 @@ namespace GtavxrSuite {
             var t=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3.2)};t.Tick+=(o,e)=>{t.Stop();toast.Visibility=Visibility.Collapsed;};t.Start();
         }
         public void Guard(Action a){
-            try{a();}catch(Exception e){Info(L.S("err.title"),Explain(e));S.Reload();}
+            try{a();}catch(Exception e){Info(L.S("err.task"),Explain(e));S.Reload();}
         }
         public static string Explain(Exception e){
             var busy=e as StoredBlobBusyException;
@@ -200,7 +200,6 @@ namespace GtavxrSuite {
             if(m=="RECOVERY_REQUIRED")return L.S("rec.body");
             if(m=="COPY_INCOMPLETE")return L.S("copy.incomplete");
             if(m.StartsWith("RECOVERED_FILES:",StringComparison.Ordinal))return L.F("remove.recovered",m.Substring("RECOVERED_FILES:".Length));
-            if(m=="REMOVE_UPDATE_PENDING")return L.S("set.remove.update_pending");
             if(m.StartsWith("RECOVERY_SAVE_LOCATION_CHANGED:",StringComparison.Ordinal))
                 return L.S("rec.save.path")+"\n"+m.Substring("RECOVERY_SAVE_LOCATION_CHANGED:".Length).Trim();
             if(m.StartsWith("RECOVERY_GAME_LOCATION_CHANGED:",StringComparison.Ordinal))
@@ -443,7 +442,7 @@ namespace GtavxrSuite {
             if(dialog.ShowDialog()!=true)return;
             string target=dialog.FileName;
             if(String.Equals(Path.GetFullPath(target),SelfInstall.InstalledExe(),StringComparison.OrdinalIgnoreCase)){
-                Info(L.S("err.title"),L.S("set.update.legacy.installed"));return;
+                Info(L.S("err.task"),L.S("set.update.legacy.installed"));return;
             }
             Confirm(L.S("set.update.legacy.remove"),target,L.S("set.update.legacy.remove"),
                 ()=>RunTask(L.S("set.update.legacy.remove"),()=>{SelfInstall.RemovePreviousLauncher(target);return L.S("set.update.legacy.removed");}),true);
@@ -484,7 +483,7 @@ namespace GtavxrSuite {
                 Confirm(L.S("compat.title"),L.Codes(optional.Message)+"\n\n"+L.S("compat.once"),L.S("compat.continue"),
                         ()=>InstallEmbedded(profileId,optional.Retry),false);
                 return true;
-            });
+            },null,upgrading?"err.update":"err.install");
         }
 
         // ---------- play ----------
@@ -587,7 +586,7 @@ namespace GtavxrSuite {
             if(S.Busy)return;S.Busy=true;
             Task.Factory.StartNew(()=>S.Session.Recover()).ContinueWith(t=>Root.Dispatcher.BeginInvoke((Action)(()=>{
                 S.Busy=false;S.Reload();
-                if(t.IsFaulted)Info(L.S("err.title"),Explain(t.Exception.GetBaseException()));
+                if(t.IsFaulted)Info(L.S("err.task"),Explain(t.Exception.GetBaseException()));
                 else if(t.Result=="GAME_RUNNING")Info(L.S("rec.title"),L.S("rec.wait"));
                 else if(t.Result.StartsWith("RECOVERED_PROFILE:",StringComparison.Ordinal))
                     Info(L.S("rec.title"),L.F("rec.recovered.profile",t.Result.Substring("RECOVERED_PROFILE:".Length)));
@@ -617,7 +616,7 @@ namespace GtavxrSuite {
             return fault.GetBaseException();
         }
 
-        public void RunTask(string title,Func<string> work,Func<Exception,bool> handled=null,Action onSuccess=null){
+        public void RunTask(string title,Func<string> work,Func<Exception,bool> handled=null,Action onSuccess=null,string failed="err.task"){
             if(S.Busy)return;S.Busy=true;
             var panel=U.Col(12,U.Text(title,26,Theme.Text,true,FontWeights.SemiBold),new ProgressBar{Height=4,IsIndeterminate=true,Foreground=Theme.B(Theme.Sign),Background=Theme.B(Theme.Flap),BorderThickness=new Thickness(0),Width=420});
             panel.HorizontalAlignment=HorizontalAlignment.Center;panel.VerticalAlignment=VerticalAlignment.Center;
@@ -628,14 +627,14 @@ namespace GtavxrSuite {
                 S.Reload();
                 if(t.IsFaulted){
                     var error=TaskError(t.Exception);
-                    if(handled==null||!handled(error))Info(L.S("err.title"),Explain(error));
+                    if(handled==null||!handled(error))Info(L.S(failed),Explain(error));
                 }else if(!String.IsNullOrEmpty(t.Result))Toast(t.Result);
             })));
         }
     }
 
     public static class SuiteApp {
-        public const string Version="1.1.0";
+        public const string Version="1.1.1";
         static void EnsureApp(){if(Application.Current==null){var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};app.Resources.MergedDictionaries.Add(Theme.Resources());}}
         public static Window CreateWindow(AppState state,Shell shell){
             var w=new Window{Title="GTAVXR",Width=1280,Height=860,MinWidth=1040,MinHeight=700,Background=Theme.B(Theme.Terminal),Content=shell.Root,
@@ -685,8 +684,8 @@ namespace GtavxrSuite {
             var w=CreateWindow(state,shell);
             w.Loaded+=(o,e)=>{state.Reload();shell.CheckNewVersions();};
             var refresh=new DispatcherTimer{Interval=TimeSpan.FromSeconds(5)};
-            refresh.Tick+=(o,e)=>{if(!state.Busy&&w.IsActive){bool vd=state.RuntimeName!=null&&XrRuntimes.Running(state.RuntimeName)==true;var lease=state.Env.DevHost?PlayLease.Holder(state.Env.DevRepo):null;
-                if(vd!=state.StreamerRunning||((lease==null)!=(state.Lease==null)))state.Reload();}};
+            refresh.Tick+=(o,e)=>{if(!state.Busy&&w.IsActive){bool vd=state.RuntimeName!=null&&XrRuntimes.Running(state.RuntimeName)==true;
+                if(vd!=state.StreamerRunning)state.Reload();}};
             refresh.Start();
             app.Run(w);return 0;
             }

@@ -22,6 +22,26 @@ struct Input
     {
     }
 };
+// One edge from the existing script menu. Holding X through entry,
+// a tracking interruption or a change of owner never grants a press.
+struct ResultsEdge
+{
+    bool ready, pending;
+    ResultsEdge() : ready(false), pending(false) {}
+    void sample(const Input& routed, const GxInput& raw, bool eligible)
+    {
+        const bool live = eligible && routed.owned && !routed.cursor && (raw.active_hands & 3u) == 3u;
+        pending = live && ready && routed.extraX > .5f && (raw.buttons & GX_X);
+        ready = live && !(raw.buttons & GX_X);
+    }
+    bool take(bool native, bool valid)
+    {
+        const bool pulse = valid && pending;
+        pending = false;
+        return native || pulse;
+    }
+};
+
 class Ownership
 {
     bool barrier, previousActive, entryDrain;

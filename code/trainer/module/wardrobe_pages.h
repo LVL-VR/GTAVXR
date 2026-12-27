@@ -23,7 +23,7 @@ public:
  bool root(Transport&m,int accessories,int editor,uint64_t now,void(*overlayRows)(Transport&)=NULL){
   m.setTitle("Wardrobe");bool ok=true;if(overlayRows)overlayRows(m);m.add("Accessories",ActionRow,"",accessories);m.add("---Components---",BreakRow,"");
   const char*names[]={"Head [head]","Beard/Mask [berd]","Hair [hair]","Torso [uppr]","Legs [lowr]","Hands/Back [hand]",
-   "Shoes [feet]","Teeth/Scarf/Necklace/Bracelets [teef]","Accessory/Tops [accs]","Task/Armour [task]","Emblem [decl]","Tops2 (Outer) [jbib]"};
+   "Shoes [feet]","Teeth/Scarf/Jewellery [teef]","Accessory/Tops [accs]","Task/Armour [task]","Emblem [decl]","Tops2 (Outer) [jbib]"};
   for(unsigned i=0;i<12;++i){int count=0;if(!ped_->query(source_ped::GET_NUMBER_OF_PED_DRAWABLE_VARIATIONS,i,count))continue;
    if(count>0&&m.add(names[i],ActionRow,"",editor)&&m.event()==Accept){selected_=i;prop_=false;}}
   m.add("---Utilities---",BreakRow,"");

@@ -127,7 +127,7 @@ Go to **Settings → Subtitles**. **HUD and map** and **Camera** link to the sam
 | **HUD and map** | Configure the wrist HUD, hide the HUD while aiming, show or hide the map, wanted stars, notifications, subtitles, and other elements, and adjust wrist panels and buttons, hand indicators, button prompts, native menu and app size, and pause screen size. **What is shown → Show all** restores visibility for every HUD element. |
 | **Haptics** | Adjust vibration strength and soft engine rumble. |
 | **Image and performance** | Under **Smoothness**, keep **Two frames** for play. **Overlapped** is an alternative and **One by one** is for diagnosis. The headset sets the pace with the **Flat-screen FPS limit** off. **Damage flash** and **Screen effects** control the visual effects of hits and scripted events. In **Neural graphics (DLSS)** you can check status, change Neural Rendering and its strength, or compare A/B. Choose the Super Resolution level in the Suite for your next launch. [Graphics](GRAPHICS.md) |
-| **Menu appearance** | Choose the menu language. Under **Classic menu colors**, adjust red, green, blue, and transparency for each element. Reset an individual color or the entire appearance. |
+| **Menu appearance** | Choose the menu language. **iFruit XR look** opens color, background, size, position, touch and comfort. |
 | **Camera** | **Cutscenes** chooses how cutscenes are shown. **Inside the scene** keeps you inside the scene and your head moves the view. **3D cinema**, the default for supported cutscenes, plays the cutscene in 3D on a large screen fixed in front of you, with its original framing and field of view, and you can look around the screen without moving the camera that films the scene. The choice is saved with the profile and can be changed during a cutscene. **Change game camera** switches the GTA camera from the VR menu. [3D cinema](#watch-cutscenes-in-3d-cinema) |
 
 ### Watch cutscenes in 3D cinema
@@ -184,11 +184,11 @@ In **What is shown**, use the individual switches for **Money**, **Notifications
 | Cheat Menu page | What you can do |
 | --- | --- |
 | **Player Options** | Change health, armor, cash, wanted level, and abilities. Use **Model Changer** or **Wardrobe** to adjust appearance and **Cloning Options** to create or manage character copies. **Max All Stats (SP)** applies to the three Story protagonists and persists when you save. |
-| **Vehicle Options** | Spawn vehicles by category. Repair or clean your current vehicle, and use **Menyoo Customs** to change supported parts, paint, wheels, or lights. **Auto Drive** drives to a waypoint or a random destination. |
+| **Vehicle Options** | Spawn vehicles by category. **Vehicle Spawner** shows the photo of the highlighted vehicle from the in-game shop websites. Vehicles without one, such as most add-ons, show a drawing and **No preview**. Repair or clean your current vehicle, and use **Los Santos Customs** to change supported parts, paint, wheels, or lights. **Auto Drive** drives to a waypoint or a random destination. |
 | **Teleport Options** | Move to a map waypoint, mission objective, map blip, preset location, or custom coordinates. Some destinations and interiors depend on game state. |
 | **Weapon Options** | Manage weapons, ammo, attachments, tints, and parachutes. Use **Loadouts → Save Current Loadout** to save your equipment. Applying a loadout replaces the character's current weapons. |
-| **Weather Options** and **Time Options** | Change the weather or set and freeze the clock. **Snow On Terrain** covers the ground outdoors, with footprints and tire tracks. It is a white layer without depth and does not change grip. |
-| **Settings** | Change the language, theme, and colors in Cheat Menu. Use **Reset Toggles** to stop ongoing effects or **Reset All Cheats** to restore reversible changes made in Cheat Menu. Cash, stats, spawns, and progress can persist after a reset. |
+| **Weather Options** and **Time Options** | Change the weather or set and freeze the clock. **Snow On Terrain** covers the ground outdoors, with footprints and tire tracks. It is a white layer without depth and does not change grip. You can also [pick up snowballs](VR_CONTROLS.md#snowballs). |
+| **Settings** | Change the language of Cheat Menu. Use **Reset Toggles** to stop ongoing effects or **Reset All Cheats** to restore reversible changes made in Cheat Menu. Cash, stats, spawns, and progress can persist after a reset. |
 
 ### Enable the laser sight
 

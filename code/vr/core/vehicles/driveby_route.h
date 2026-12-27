@@ -5,7 +5,7 @@
 //   reads IsVehicleAttackInputDown while TASK_AIM_GUN_VEHICLE_DRIVE_BY runs)
  
  
-// Aircraft pilots: their triggers belong to the flight controls (no pilot drive-by until the user decides).
+// Aircraft pilots: their triggers belong to the flight controls.
 namespace gx_driveby
 {
 enum Route

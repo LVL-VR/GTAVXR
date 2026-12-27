@@ -24,10 +24,10 @@ namespace GtavxrSuite {
         // its game files for OpenIV, and the game's own folders (the Suite never writes into them through an .asi mod)
         static readonly Regex NotAsiFolder=new Regex(@"^(scripts|openiv|mods|update|x64|x64[a-z]|common|platform)$",RegexOptions.IgnoreCase);
 
-        // The script mod inside a .zip / .rar / .7z, a folder or a single .asi; null = it holds no scripts/ folder with a .dll and no
-        // .asi. 2.4.4: ScriptHookV .asi mods too (user 2026-11-04 "adelante con los .asi y los mods shvdn que llaman a
-        // scripthookv.dll"): the folder that holds the shallowest .asi is the mod's game-folder part; every .asi / .dll in it and
-        // every ScriptHookVDotNet script is stored as a copy that imports GTAVXRHost.dll instead of ScriptHookV.dll (ShvImports).
+        // Accept an archive, a folder or a single .asi. Return null if no ASI or scripts folder with a DLL is found.
+        // Use the folder with the shallowest .asi as the game root.
+
+        // ShvImports adapts ScriptHookV.dll references in the imported copies of supported modules.
         public ModManifest Import(string path){
             SafeFs.NoLinks(path);
             bool folder=Directory.Exists(path);

@@ -5,7 +5,7 @@ using System.Xml.Linq;
 using System.Collections.Generic;
 
 namespace GtavxrSuite {
-    // 2.4.4 (user 2026-11-04 "vista de conflictos entre mods"): before Play, which of a profile's mods touch the same thing and what
+    // Before Play, report which mods affect the same files and what
     // the Suite does about it. Only what the profile would really load is compared (PlaySession.ActiveMods). Read only.
     //   blocks  - Play would stop: two mods place the same game / scripts / .asi file, or an .asi mod brings a file of GTAVXR's
     //   merged  - two content mods change the same text / XML game file: the Suite merges both, field by field

@@ -9,9 +9,12 @@ class Wheel
     bool held[2], sample[2];
     double previous[2], travel[2], start[2];
     uint64_t identity;
+    // Cars have one steering column. Integrate only continuing hands. A newly
+    // attached hand starts measuring at the current column, not the animation.
+    double column, excursion;
 
   public:
-    Wheel() : identity(0)
+    Wheel() : identity(0), column(0), excursion(1)
     {
         held[0] = held[1] = sample[0] = sample[1] = false;
         previous[0] = previous[1] = travel[0] = travel[1] = start[0] = start[1] = 0;
@@ -19,6 +22,7 @@ class Wheel
     void reset()
     {
         identity = 0;
+        column = 0; excursion = 1;
         held[0] = held[1] = sample[0] = sample[1] = false;
     }
     void suspendSamples()
@@ -46,7 +50,7 @@ class Wheel
                gx_loco::finite(grip[hand]) && grip[hand] >= .45f;
     }
     bool update(uint64_t vehicle, unsigned valid, const double* angle, const float* grip, double current,
-                double maxRadians, double& value, unsigned active = 3)
+                double maxRadians, double& value, unsigned active = 3, bool shared = false)
     {
         if (!vehicle || !angle || !grip || !gx_loco::finite(current) || !gx_loco::finite(maxRadians) ||
             maxRadians < .1)
@@ -59,7 +63,11 @@ class Wheel
             reset();
             identity = vehicle;
         }
+        const bool retained = held[0] || held[1];
         double sum = 0;
+        unsigned continuing = 0;
+        double movement = 0;
+        bool retainedContact = false;
         unsigned count = 0;
         for (unsigned h = 0; h < 2; ++h)
         {
@@ -68,6 +76,7 @@ class Wheel
                 sample[h] = false;
                 continue;
             }
+            const bool wasHeld = held[h];
             const bool good = (valid & (1u << h)) && gx_loco::finite(angle[h]) && gx_loco::finite(grip[h]);
             if (gx_loco::finite(grip[h]) && grip[h] < (held[h] ? .45 : .65))
             {
@@ -79,6 +88,19 @@ class Wheel
             if (!good)
             {
                 sample[h] = false;
+                continue;
+            }
+            if (shared)
+            {
+                retainedContact = retainedContact || wasHeld;
+                if (wasHeld && sample[h])
+                {
+                    movement += gx_loco::wrap(angle[h] - previous[h]);
+                    ++continuing;
+                }
+                held[h] = sample[h] = true;
+                previous[h] = angle[h];
+                ++count;
                 continue;
             }
             if (!held[h])
@@ -101,7 +123,26 @@ class Wheel
         }
         if (!count)
             return false;
-        value = gx_loco::clamp(sum / count, -1, 1);
+        if (shared)
+        {
+            if (!retained || (!retainedContact && !continuing))
+            {
+                column = gx_loco::clamp(current, -1, 1);
+                excursion = 1;
+            }
+            const double prior = column;
+            if (continuing)
+                column -= movement / (continuing * maxRadians);
+            // Keep the physical origin through overtravel. Unwind immediately
+            // in proportion to the excursion. Restore full gain across zero.
+            if (prior * column <= 0 || fabs(column) < 1.e-8)
+                excursion = 1;
+            if (fabs(column) > excursion)
+                excursion = fabs(column);
+            value = gx_loco::clamp(column / excursion, -1, 1);
+        }
+        else
+            value = gx_loco::clamp(sum / count, -1, 1);
         return true;
     }
     bool gripping(unsigned hand) const

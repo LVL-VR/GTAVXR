@@ -11,7 +11,7 @@ import subprocess
 MODULE = Path(__file__).resolve().parent
 DIAGNOSTIC_NAME = 'trainer/' + 'x' * 125 + '/pugixml.cpp'
 RELEASE_TIMESTAMP = 0x6AEFCA2E
-RELEASE_SHA256 = 'e597ea21fc16bd293915c0bd74be7da7bca3ff7872685b3b0825ba290514100a'
+RELEASE_SHA256 = '2aa508a302c53fd67046677de5d4d0acfade3ae6291e30985e2922a491c9fd3f'
 
 
 def require(condition, message):

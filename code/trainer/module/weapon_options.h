@@ -368,11 +368,11 @@ public:
    if(!sn::DOES_WEAPON_TAKE_WEAPON_COMPONENT(wh,ch))continue;const bool has=sn::HAS_PED_GOT_WEAPON_COMPONENT(ped,wh,ch);
    std::string upper=comp.name;for(size_t k=0;k<upper.size();++k)upper[k]=static_cast<char>(toupper(static_cast<unsigned char>(upper[k])));
    if(has&&upper.find("CAMO")!=std::string::npos){int livery=sn::GET_PED_WEAPON_COMPONENT_TINT_INDEX(ped,wh,ch);char gxt[32];sprintf_s(gxt,"WCT_C_TINT_%d",livery);
-    if(m.add(comp.name,ChoiceRow,tw::text(gxt,gxt))){
+    if(m.add(spacedName(comp.name),ChoiceRow,tw::text(gxt,gxt))){
      if(m.event()==Right&&livery<31)sn::SET_PED_WEAPON_COMPONENT_TINT_INDEX(ped,wh,ch,livery+1);
      else if(m.event()==Left&&livery>0)sn::SET_PED_WEAPON_COMPONENT_TINT_INDEX(ped,wh,ch,livery-1);
      else if(m.event()==Accept)sn::SET_PED_WEAPON_COMPONENT_TINT_INDEX(ped,wh,ch,livery);}}
-   else if(tick(m,comp.name,has,WeaponIcon)){if(has)sn::REMOVE_WEAPON_COMPONENT_FROM_PED(ped,wh,ch);else sn::GIVE_WEAPON_COMPONENT_TO_PED(ped,wh,ch);}}
+   else if(tick(m,spacedName(comp.name),has,WeaponIcon)){if(has)sn::REMOVE_WEAPON_COMPONENT_FROM_PED(ped,wh,ch);else sn::GIVE_WEAPON_COMPONENT_TO_PED(ped,wh,ch);}}
   if(info->tints){if(info->count)m.add("---Tints---",BreakRow,"");const unsigned n=info->tints==2?32u:8u;
    for(unsigned i=0;i<n;++i)if(tick(m,info->tints==2?weapons::TINTS_MK2[i]:weapons::TINTS[i],tint==static_cast<int>(i),WeaponIcon))sn::SET_PED_WEAPON_TINT_INDEX(ped,wh,static_cast<int>(i));}
   return true;
@@ -397,9 +397,9 @@ public:
   const char*n[3]={"Red","Green","Blue"};char t[16];
   for(int i=0;i<3;++i){sprintf_s(t,"%d",c[i]);if(m.add(n[i],NumberRow,t)&&(m.event()==Left||m.event()==Right)){c[i]=(c[i]+(m.event()==Right?5:251))%256;
     sn::SET_PLAYER_CAN_LEAVE_PARACHUTE_SMOKE_TRAIL(player,true);sn::SET_PLAYER_PARACHUTE_SMOKE_TRAIL_COLOR(player,c[0],c[1],c[2]);}}
-  const customs::Preset*p=customs::NEON_PRESETS;const unsigned presetCount=sizeof(customs::NEON_PRESETS)/sizeof(customs::NEON_PRESETS[0]);m.add("---Presets---",BreakRow,"");
-  for(unsigned i=0;i<presetCount;++i)if(tick(m,p[i].name,c[0]==p[i].r&&c[1]==p[i].g&&c[2]==p[i].b)){
-   sn::SET_PLAYER_CAN_LEAVE_PARACHUTE_SMOKE_TRAIL(player,true);sn::SET_PLAYER_PARACHUTE_SMOKE_TRAIL_COLOR(player,p[i].r,p[i].g,p[i].b);}
+  const customs::Preset*p=customs::NEON_PRESETS;const unsigned presetCount=sizeof(customs::NEON_PRESETS)/sizeof(customs::NEON_PRESETS[0]);m.add("---Ready Colours---",BreakRow,"");
+  for(unsigned i=0;i<presetCount;++i){const bool chosen=tick(m,p[i].name,c[0]==p[i].r&&c[1]==p[i].g&&c[2]==p[i].b);m.swatch(p[i].r,p[i].g,p[i].b);if(chosen){
+   sn::SET_PLAYER_CAN_LEAVE_PARACHUTE_SMOKE_TRAIL(player,true);sn::SET_PLAYER_PARACHUTE_SMOKE_TRAIL_COLOR(player,p[i].r,p[i].g,p[i].b);}}
   return true;
  }
  bool loadoutsPage(Transport&m){

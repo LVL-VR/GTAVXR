@@ -3,7 +3,7 @@
 #include <float.h>
 #include <stdint.h>
  
-// ONCE (native sniper camera/zoom/HUD mask+reticle, native weapon hide) and the bridge shows it on a head-locked panel to
+// The native sniper camera renders once. The bridge displays its zoom, mask and reticle on a head-locked panel for
 // BOTH eyes or ONE eye with the other eye black. Pure POD policy: no engine types, VS2012 compatible.
 namespace gx_scope
 {
@@ -15,7 +15,7 @@ enum View
     OFF = 3,
     VIEW_COUNT = 4
 };
-// Implementation default (the user has not chosen one): ONE eye, as requested ("QUE EL OTRO OJO NO MUESTRE NADA").
+// Invalid settings fall back to the single-eye view.
 inline int parseView(int v)
 {
     return v >= 0 && v < VIEW_COUNT ? v : (int)NATIVE_ONE;

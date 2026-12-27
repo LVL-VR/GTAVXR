@@ -8,14 +8,14 @@
 //     Measurement only: never changes behaviour.
  
  
-//     executes the frame's drawlists as they are built (blocking Pop until EndRender's terminator).
+//     The render thread executes the frame's drawlists as they are built (blocking Pop until EndRender's terminator).
 //     SERIAL  = build138 exactly: forced native Flush(true) = 4 extra render cycles polled with sysIpcSleep(1).
 //     LEAN    = no extra native cycle: AfterRender waits for the exact pair-completion event (EndRenderPair on
 //               the render thread, or the native discard callback); the event is reset in PrepareRender,
 //               before any drawlist of the pair exists. The render protocol stays the retail one cycle/frame.
 //     OVERLAP = LEAN, but the wait moves to the next UpdateEntered so the native end-of-frame work
 //               (Present tail, audio wait, frame begin) overlaps the pair on the render thread.
-//     TWO_FRAMES (build143 P2, user: "SIII DOS FOTOGRAMAS EN VUELO ESTA APROBADO") = OVERLAP, but an ELIGIBLE plain
+//     TWO_FRAMES = OVERLAP, but an ELIGIBLE plain
 //               world pair is completed at the start of the NEXT camera preparation (before its XR begin) instead of
 //               UpdateEntered, so scripts/peds/physics of the next update overlap the pair. Ineligible pairs (menu,
 //               phone, pause, scope, crop optics, no concurrent-input bridge) run as OVERLAP.

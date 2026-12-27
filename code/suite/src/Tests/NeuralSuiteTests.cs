@@ -167,10 +167,10 @@ namespace GtavxrSuite {
                 var r=read(c.Item1);
                 Check(r.status=="insufficient"&&r.reason==c.Item2&&r.app_fps==null&&r.output_fps==null,"not credited: "+c.Item2+" got "+r.status+"/"+r.reason);
             }
-            // Codex's counterexample: a freshly written file with a 2020 payload and an unmatched pid.
+            // Regression: a freshly written file with a 2020 payload and an unmatched pid.
             File.WriteAllText(js,"{\"schema\":1,\"generating\":true,\"updated\":\"2020-01-01T00:00:00Z\",\"session\":{\"process\":\"GTAVXR_SourceBaseline.exe\",\"pid\":2147483001}}");
-            var codex=Ofxr.Read(root,layer,null,game,alive,DateTime.UtcNow);
-            Check(codex.status=="insufficient"&&codex.app_fps==null,"a fresh file with an old payload and another pid is not generation");
+            var staleReport=Ofxr.Read(root,layer,null,game,alive,DateTime.UtcNow);
+            Check(staleReport.status=="insufficient"&&staleReport.app_fps==null,"a fresh file with an old payload and another pid is not generation");
             // The same pid reused by another process after the game ended: the identity is no longer alive.
             File.WriteAllText(js,doc(fresh,"GTAVXR_SourceBaseline.exe",4242,",\"generating\":true"));
             running=false;
@@ -230,7 +230,7 @@ namespace GtavxrSuite {
         static void OfxrUndo(string root,string prof){
             Func<string> text=()=>File.ReadAllText(prof);string keep=prof+Ofxr.Backup;
             Func<bool> noTemp=()=>!File.Exists(prof+".gtavxr-new");
-            // Codex's case: recommendation with multiplier=2, the player changes it to 3, Undo restores NR and keeps 3.
+            // Regression: recommendation with multiplier=2, the player changes it to 3, Undo restores NR and keeps 3.
             File.WriteAllText(prof,"nr_enabled=1\r\nmultiplier=2\r\n");
             Check(Ofxr.Recommend(root)==null&&text()=="nr_enabled=0\r\nmultiplier=2\r\n","recommendation turns NR off");
             File.WriteAllText(prof,"nr_enabled=0\r\nmultiplier=3\r\n");

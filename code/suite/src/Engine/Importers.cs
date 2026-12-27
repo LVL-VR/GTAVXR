@@ -309,7 +309,7 @@ namespace GtavxrSuite {
             }
             return p;
         }
-        // The "Historia VR" settings list (user choice 2026-10-28, build 166 S2; the same list is the 165 EXE's defaults).
+        // The "Historia VR" settings list.
         public const string StartingVrSettings="[VR]\r\nsmooth=1\r\nsmooth_degrees=120\r\nsniper_scope_view=0\r\nsupport_grip_mode=1\r\nhand_mode147=0\r\n"+
             "recoil_mode149=1\r\nreload_pistol149=1\r\nreload_revolver149=1\r\nreload_smg149=1\r\nreload_rifle149=1\r\nreload_shotgun149=1\r\n"+
             "reload_sniper149=1\r\nreload_mg149=1\r\nreload_launcher149=1\r\n";

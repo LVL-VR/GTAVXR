@@ -64,7 +64,7 @@ public:
   for(unsigned i=0;i<WeatherCatalogueCount;++i){const WeatherName&w=WeatherCatalogue[i];
    if(weatherIndices_[i]==-2)weatherIndices_[i]=resolve(SourceHostResolveWeather,w.internal);const int index=weatherIndices_[i];
    if(m.add(w.label,ActionRow,"")&&m.event()==Accept&&index>=0)ok=change(WeatherTypeOverride,bits(index))&&ok;
-   m.icons(currentKnown&&current==index,TickIcon,CrossIcon);if(index<0)unavailable(m);
+   m.icons(currentKnown&&current==index,TickIcon,NoIcon);if(index<0)unavailable(m);
   }
   int snow=0;const bool snowKnown=value(WeatherTerrainSnow,snow);
   if(m.add("Snow On Terrain",ToggleRow,snow?"ON":"OFF")&&m.event()==Accept&&snowKnown){

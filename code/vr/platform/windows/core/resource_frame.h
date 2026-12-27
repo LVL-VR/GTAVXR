@@ -4,17 +4,23 @@
 #include <string.h>
 namespace menyoo_vr
 {
-// Source Texture uses atomic AddRef/Release. The module owns NO texture pointers;
-// native UPDATE resolves them, then a retained packet crosses into rendering.
+// The picture a page may show: the game's own shop photo of a vehicle.
+enum PhotoState
+{
+    NoPhoto,
+    PhotoLoading,
+    PhotoReady,
+    PhotoMissing
+};
 template <class Texture> struct PreparedFrame
 {
     DrawFrame drawing;
-    Texture* textures[MaxPrimitives];
+    Texture* photo; // held only with PhotoReady
+    unsigned photoState;
     bool visible;
-    PreparedFrame() : visible(false)
+    PreparedFrame() : photo(NULL), photoState(NoPhoto), visible(false)
     {
         memset(&drawing, 0, sizeof(drawing));
-        memset(textures, 0, sizeof(textures));
     }
     ~PreparedFrame()
     {
@@ -22,20 +28,18 @@ template <class Texture> struct PreparedFrame
     }
     void clear()
     {
-        for (unsigned i = 0; i < MaxPrimitives; ++i)
-        {
-            if (textures[i])
-                textures[i]->Release();
-            textures[i] = NULL;
-        }
+        if (photo)
+            photo->Release();
+        photo = NULL;
+        photoState = NoPhoto;
         visible = false;
-        memset(&drawing, 0, sizeof(drawing));
     }
 
   private:
     PreparedFrame(const PreparedFrame&);
     PreparedFrame& operator=(const PreparedFrame&);
 };
+// Update publishes, render acquires. A page is never held back by its photo.
 template <class Texture> class ResourceFrame
 {
     CRITICAL_SECTION mutex_;
@@ -65,42 +69,24 @@ template <class Texture> class ResourceFrame
         stored_.clear();
         DeleteCriticalSection(&mutex_);
     }
-    // Resolve returns a borrowed texture protected by the owned native script.
-    // Transaction retains ALL assets before publishing; missing sprites preserve
-    // the prior packet and never produce a half-drawn new menu.
-    template <class Resolve> bool publish(const DrawFrame& drawing, Resolve& resolve)
+    // photo is borrowed: protected by the owned native script during this call.
+    bool publish(const DrawFrame& drawing, Texture* photo, unsigned state)
     {
         if (!validDrawFrame(drawing) || !drawing.count)
             return false;
-        PreparedFrame<Texture> next;
-        next.drawing = drawing;
-        for (unsigned i = 0; i < drawing.count; ++i)
-            if (drawing.commands[i].kind == 1)
-            {
-                Texture* texture = resolve(drawing.commands[i]);
-                if (!texture)
-                    return false;
-                texture->AddRef();
-                next.textures[i] = texture;
-            }
-        PreparedFrame<Texture> previous;
+        PreparedFrame<Texture> previous; // released after the lock: a last Release can start engine work
         Lock lock(mutex_);
         if (stored_.visible && drawing.generation <= stored_.drawing.generation)
             return false;
-        // Transfer old refs out; their destructors run AFTER the lock is released.
-        // A final native texture Release can trigger engine/GPU lifetime work.
-        for (unsigned i = 0; i < MaxPrimitives; ++i)
-        {
-            previous.textures[i] = stored_.textures[i];
-            stored_.textures[i] = NULL;
-        }
+        if (state == PhotoReady && !photo)
+            state = PhotoMissing;
+        previous.photo = stored_.photo;
+        stored_.photo = state == PhotoReady ? photo : NULL;
+        if (stored_.photo)
+            stored_.photo->AddRef();
+        stored_.photoState = state;
         stored_.drawing = drawing;
         stored_.visible = true;
-        for (unsigned i = 0; i < MaxPrimitives; ++i)
-        {
-            stored_.textures[i] = next.textures[i];
-            next.textures[i] = NULL;
-        }
         return true;
     }
     bool acquire(PreparedFrame<Texture>& out)
@@ -110,28 +96,22 @@ template <class Texture> class ResourceFrame
         if (!stored_.visible)
             return false;
         out.drawing = stored_.drawing;
+        out.photoState = stored_.photoState;
+        out.photo = stored_.photo;
+        if (out.photo)
+            out.photo->AddRef();
         out.visible = true;
-        for (unsigned i = 0; i < MaxPrimitives; ++i)
-        {
-            out.textures[i] = stored_.textures[i];
-            if (out.textures[i])
-                out.textures[i]->AddRef();
-        }
         return true;
     }
     void hide()
     {
         PreparedFrame<Texture> previous;
-        {
-            Lock lock(mutex_);
-            for (unsigned i = 0; i < MaxPrimitives; ++i)
-            {
-                previous.textures[i] = stored_.textures[i];
-                stored_.textures[i] = NULL;
-            }
-            stored_.visible = false;
-            memset(&stored_.drawing, 0, sizeof(stored_.drawing));
-        }
+        Lock lock(mutex_);
+        previous.photo = stored_.photo;
+        stored_.photo = NULL;
+        stored_.photoState = NoPhoto;
+        stored_.visible = false;
+        memset(&stored_.drawing, 0, sizeof(stored_.drawing));
     }
 };
 }

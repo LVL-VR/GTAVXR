@@ -1,11 +1,11 @@
 #pragma once
  
-// correspondiente ... presiono grip ... y luego martillo abajo, esto permitiria disparar de forma realista con dos revolvers uno
-// en cada mano"; "no queremos romper el dual wielding solo por tener realista"). Per-hand thumb hammer:
+// Per-hand hammer control allows independent operation while dual wielding.
+
 //   Gesture: the gun hand HOLDS its grip, then moves its stick DOWN (not a click): one cock edge. The stick must pass through
 //            neutral while the grip is held, so a stick already down when the grip is pressed does nothing.
  
-//            automatic reload stays). A mandatory hammer (Navy, Marksman) blocks fire until cocked; an optional one (Revolver,
+// A mandatory hammer (Navy, Marksman) blocks fire until cocked. An optional one (Revolver,
 //            Mk II, Double Action) is only shown back. Every native shot lets the hammer fall. Native ammo is never touched here.
  
 #include <stdint.h>

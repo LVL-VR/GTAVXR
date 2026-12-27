@@ -33,11 +33,11 @@ bool scope_local_lens(const GxScopeOptic&r,eye036::Matrix&local,gx_scope_pupil::
  lens.minEyeRelief=r.minEyeRelief;lens.maxEyeRelief=r.maxEyeRelief;lens.geometryQualified=true;return lens.valid();
  } catch(const std::exception&) {return false;} // Optional optic math cannot turn off healthy VR.
 }
-// build141 E (user brief 2026-10-14): MONOCULAR sniper view. ONE head-locked circular quad, visible to the selected eye
+// build141 E: MONOCULAR sniper view. ONE head-locked circular quad, visible to the selected eye
 // only, 1 m along that eye's rendered forward, covering GxScopeMonocularDisplayHalfAngle; the other eye keeps the normal
 // projection. No pupil/eye-relief gate. Crop = the scope cone (lens axes, halfAngle) of that eye's FINAL image with
 // magnification 1: the display size applies the zoom once, tan(0.40)/tan(halfAngle). Source contains the weapon (NOT clean).
-// The dark periphery was only a discussed option (user), so no ring is drawn; the shader's disc alpha keeps the world
+// The shader draws no opaque ring. Its disc alpha keeps the world
 // visible around the image.
 bool scope_monocular_layer(unsigned hand,const GxScopeOptic&r,const gx_scope_pupil::Lens&lens,XrCompositionLayerQuad*out,unsigned capacity,unsigned&count){
  const unsigned eye=gx_scope_optic::monocularEye(r);if(eye>=2||count>=capacity)return false;

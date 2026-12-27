@@ -143,7 +143,7 @@ inline unsigned hudRoute(unsigned id)
     if (id == 1)
         return GX_UI_LEFT_WANTED; // native visibility/flash/state, no recreated stars
     if (id == 15)
-        return GX_UI_PANEL; // user: subtitles belong on the large notice panel
+        return GX_UI_PANEL; // subtitles belong on the large notice panel
     return GX_UI_RIGHT_WRIST;
 }
 inline unsigned priority(unsigned id)

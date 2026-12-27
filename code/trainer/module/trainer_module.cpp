@@ -6,7 +6,6 @@
 #include "presentation_encode.h"
 #include "settings_pages.h"
 #include "appearance_ini.h"
-#include "theme_ini.h"
 #include "story_cash.h"
 #include "source_stats.h"
 #include "max_story_stats.h"
@@ -35,7 +34,7 @@
 using namespace menyoo_vr;
 static ModuleRuntime runtime;
 static Host host={};static Transport menu;static PageRegistry pages;static PageStack stack;
-static Appearance appearance=defaultAppearance();static ThemeStyle style=defaultStyle();
+static Appearance appearance=defaultAppearance();
 static SourceStats stats;static WeatherActions weather;static CharacterActions characters;static Input2 currentInput={};static Frame2 produced={};
 static PedActions pedActions;static WardrobePages wardrobe;static PedOverlayPages overlays;
 static ModelFavourites favourites;static std::vector<uint32_t>favouriteRows;
@@ -56,9 +55,9 @@ static char settingsPath[512]={};static uint64_t session=0;static DWORD owner=0;
 static char actionMessage[512]={};static uint64_t actionMessageUntil=0;
 static bool attached=false,executing=false,registered=false,configured=false,dirty=false;
 static bool null=false,pauseClock=false,syncClock=false;static int pauseClockH=0,pauseClockM=0;
-static float currentTimescale=1.f;static unsigned cashSteps[3]={},colourRole=0;
+static float currentTimescale=1.f;static unsigned cashSteps[3]={};
 enum Page { Main=0,PlayerPage=1,CashCharacters=2,CashMichael=3,CashFranklin=4,CashTrevor=5,
- TimePage=6,ClockExcluded=7,SettingsPage=8,ThemesPage=9,ColoursPage=10,ColourPage=11,
+ TimePage=6,ClockExcluded=7,SettingsPage=8,
  WeatherPage=12,CloudsPage=13,ModelPage=14,ModelItems=15,ProtagonistsPage=16,WardrobePage=17,AccessoriesPage=18,VariationPage=19,FavouritesPage=20,CloningPage=21,
  VehiclePage=22,VehicleSpawnerPage=23,VehicleItemsPage=24,WeaponsPage=25,
  TeleportPage=26,TeleportCategoryPage=27,TeleportCustomPage=28,
@@ -312,27 +311,18 @@ static bool releaseClonesOnClose(void*){const bool stopped=abilities.release();c
  vehicleSpawner.suspend();weaponOptions.suspend();teleportPages.suspend();const bool vehicle=vehicleOptions.release();return stopped&&released&&vehicle;}
 static bool settingsPage(void*,Transport&m){
  const SettingsPageResult result=sharedAppearancePage(m,appearance);dirty=dirty||result.changed;
- if(result.route==SettingsThemes)stack.enter(ThemesPage,pages);
- else if(result.route==SettingsColours)stack.enter(ColoursPage,pages);
- else if(result.route==SettingsResetToggles||result.route==SettingsResetAll){
+ if(result.route==SettingsResetToggles||result.route==SettingsResetAll){
   const ResetReport report=runtime.resets().reset(result.route==SettingsResetAll);
   if(!report.complete())copy(produced.message,sizeof(produced.message),localized(report.pending?"Reset pending: owned state unavailable.":"Reset preserved values changed by another owner.",appearance.language));
  }
  return true;
 }
-static bool themesPage(void*,Transport&m){dirty=sharedThemesPage(m,appearance,style)||dirty;return true;}
-static bool coloursPage(void*,Transport&m){
- m.setTitle("Colour Selector");for(unsigned i=0;i<ThemeColourCount;++i){
-  if(m.add(themeColourName(i),ActionRow,"",ColourPage)&&m.event()==Accept)colourRole=i;
- }return true;
-}
-static bool colourPage(void*,Transport&m){dirty=sharedColourPage(m,style,colourRole)||dirty;return true;}
+
 static bool registerPages(){
  if(registered)return true;const PageRegistration entries[]={
   {Main,"MAINMENU",mainPage},{PlayerPage,"PLAYEROPS",playerPage},{CashCharacters,"SPSTATMANAGER",cashCharacters},
   {CashMichael,"SPSTATMANAGER_MICHAEL",cashPage},{CashFranklin,"SPSTATMANAGER_FRANKLIN",cashPage},{CashTrevor,"SPSTATMANAGER_TREVOR",cashPage},
-  {TimePage,"TIMEOPS",timePage},{SettingsPage,"SETTINGS",settingsPage},{ThemesPage,"SETTINGS_THEMES",themesPage},
-  {ColoursPage,"SETTINGS_COLOURS",coloursPage},{ColourPage,"SETTINGS_COLOURS_EDIT",colourPage},
+  {TimePage,"TIMEOPS",timePage},{SettingsPage,"SETTINGS",settingsPage},
   {WeatherPage,"WEATHEROPS",weatherPage},{CloudsPage,"CLOUDOPS",cloudsPage},
   {ModelPage,"MODELCHANGER",modelPage},{ModelItems,"MODELCHANGER_INSTALLED",modelItemsPage},{ProtagonistsPage,"MODELCHANGER_PLAYER",protagonistsPage},
   {WardrobePage,"COMPONENTS",wardrobePage},{AccessoriesPage,"COMPONENTSPROPS",accessoriesPage},{VariationPage,"COMPONENTS_ITEM",variationPage},
@@ -377,7 +367,10 @@ static void renderPage(){
  }
  stack.select(selected);
  if(actionMessage[0]&&currentInput.milliseconds<actionMessageUntil){if(selected<menu.rows.size())menu.rows[selected].help=actionMessage;copy(produced.message,sizeof(produced.message),actionMessage);}
- if(!encodePresentation(present(menu,style,selected),currentInput.generation,produced.drawing))throw std::runtime_error("TRAINER_PRESENTATION_INVALID");
+ static int windowPage=-1;static unsigned windowTop=0;const unsigned total=static_cast<unsigned>(menu.rows.size());
+ if(windowPage!=stack.current().page){windowPage=stack.current().page;windowTop=windowOffset(selected,total);}
+ windowTop=keepWindow(windowTop,selected,total,VisibleRows,currentInput.event==ModuleUp||currentInput.event==ModuleDown?1:0);
+ if(!encodePresentation(present(menu,selected,windowTop,VisibleRows,true),currentInput.generation,produced.drawing))throw std::runtime_error("TRAINER_PRESENTATION_INVALID");
  produced.language=appearance.language;produced.page=static_cast<uint32_t>(stack.current().page);
 }
 static void routine(void*){
@@ -412,7 +405,7 @@ static void routine(void*){
     buildPage(NoEvent);renderPage();
    }
    if(dirty){
-    if(!configured||!saveAppearance(settingsPath,appearance)||!saveTheme(settingsPath,style))
+    if(!configured||!saveAppearance(settingsPath,appearance))
      copy(produced.message,sizeof(produced.message),localized("Settings save pending.",appearance.language));
     else dirty=false;
    }
@@ -436,13 +429,13 @@ static int attach(const Host*value){
    WeaponLoadoutsPage,WeaponLoadoutPage,WeaponLaserPage,WeaponLaserColourPage};weaponIds=w;}
  pendingBack=false;
  owner=GetCurrentThreadId();session=0;attached=true;stack.reset(Main);pauseClock=syncClock=freezeWanted=false;frozenWanted=0;dirty=false;actionMessage[0]=0;actionMessageUntil=0;
- appearance=defaultAppearance();style=defaultStyle();configured=false;settingsPath[0]=0;return Success;
+ appearance=defaultAppearance();configured=false;settingsPath[0]=0;return Success;
 }
 static int configure(const char*path){
  if(!attached||executing||session||owner!=GetCurrentThreadId())return WrongContext;
  if(!path||strlen(path)>=sizeof(settingsPath)||!((path[0]>='A'&&path[0]<='Z')||(path[0]>='a'&&path[0]<='z'))||
     path[1]!=':'||(path[2]!='\\'&&path[2]!='/'))return InvalidInput;
- strcpy_s(settingsPath,path);appearance=loadAppearance(path);style=loadTheme(path);configured=true;
+ strcpy_s(settingsPath,path);appearance=loadAppearance(path);configured=true;
  if(!favourites.configure(path))showActionMessage("Could not load favourites; existing data was preserved.");
  weaponOptions.configure(path);return Success;
 }
@@ -494,13 +487,7 @@ extern "C" __declspec(dllexport) int GtavxrMenyooPresentShared(const SharedMenu*
   shared.description(row.help);shared.rows.back().enabled=row.enabled!=0;
  }
  if(!selectable(shared.rows[input->selected-input->offset]))return InvalidInput;
- Presentation result=present(shared,style,input->selected-input->offset);
+ Presentation result=present(shared,input->selected-input->offset,0,SharedMenuRows,false);
  result.selected=input->selected;result.total=input->total;result.offset=input->offset;
- // Native page window supplied by the accepted VR controller. The SAME fonts,
- // artwork/widgets/theme/localization plan handles it and the Trainer rows.
- char localCounter[48];sprintf_s(localCounter,"%u / %u",input->selected-input->offset+1,input->count);
- for(unsigned i=0;i<result.commands.size();++i)if(result.commands[i].text==localCounter&&
-     result.commands[i].rightAligned&&result.commands[i].font==0&&result.commands[i].scale==.26f){
-  char counter[48];sprintf_s(counter,"%u / %u",input->selected+1,input->total);result.commands[i].text=counter;}
  return encodePresentation(result,input->generation,*output)?Success:ModuleError;
 }

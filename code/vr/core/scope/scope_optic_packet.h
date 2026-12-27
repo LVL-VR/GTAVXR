@@ -7,7 +7,7 @@ enum
     GX_SCOPE_ACTIVE = 2u,
     GX_SCOPE_MONOCULAR = 4u
 };
-// build141 E CONTRACT (frozen by Claude): version 2 + flags QUALIFIED|ACTIVE|MONOCULAR = simplified monocular sniper
+// build141 E CONTRACT: version 2 + flags QUALIFIED|ACTIVE|MONOCULAR = simplified monocular sniper
  
 // The bridge shows ONE head-locked circular image covering GxScopeMonocularDisplayHalfAngle of that eye's view, to that
 // eye ONLY, with NO pupil / eye-relief gate (radius/minEyeRelief/maxEyeRelief stay valid but do not gate it); the other

@@ -1,9 +1,9 @@
 #pragma once
  
-// No rompamos lo que ya funciona con melee"). Which held weapon may make a PHYSICAL armed strike / world contact.
+// Select weapons eligible for physical strikes and world contact.
 // MELEE   = the exact build105..148 rule, unchanged (melee, not unarmed/gun/thrown, FIRE_TYPE_MELEE).
  
-//           DAR_armed_melee + sound MELEE_COMBAT_POOL_CUE with the EQUIPPED gun's hash and DF_MeleeDamage.
+// FIREARM = a gun that is not classified as melee, thrown, unarmed or vehicle-mounted.
 // Thrown, unarmed and vehicle weapons never qualify. Pure: no game types, compiled by the CPU controls.
 namespace gx_armed
 {

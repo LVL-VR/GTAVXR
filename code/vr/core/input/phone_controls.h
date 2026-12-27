@@ -68,7 +68,7 @@ class Ownership
             draining_ = false;
             entryNeutral_ = false;
         }
-        // Wearer-approved exit is native BACK through apps/root/stow. R3 is
+        // Phone exit is native BACK through apps/root/stow. R3 is
         // takeout ONLY and must not emit removal flags or leak to gameplay while
         // already open/pending/stowing/draining. A fresh click after native close
         // and neutral release can reopen; holding R3 through stow cannot reopen.

@@ -138,7 +138,7 @@ class State
     V capture_;
     Path path_;
     uint64_t serial_;
-    // Claude integration amendment (build149): recent VALID palm velocities. A throw's speed is its peak over the last
+    // recent VALID palm velocities. A throw's speed is its peak over the last
     // RECENT_S seconds (the hand decelerates as the trigger opens), and one invalid sample (a >100 ms hitch, a >gx_motion::GLITCH m/s
     // wrist snap, a tracking hiccup) must NOT disarm an armed, cooking throwable (it would then explode in the hand).
     enum
@@ -213,6 +213,10 @@ class State
     {
         return armed_;
     }
+    bool neutral() const
+    {
+        return neutral_;
+    }
     Event update(const Input& i)
     {
         Event out;
@@ -257,7 +261,7 @@ class State
             freeDown_ = captured_ = triggerDown_ = gripDown_ = false;
             return out;
         }
-        // Armed + invalid sample: keep the arm and its release edge (Claude amendment above).
+        // Armed + invalid sample: keep the arm and its release edge.
         if (i.trigger < .2)
             neutral_ = true;
         if (i.freeGrip < .2)

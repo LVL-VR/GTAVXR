@@ -61,7 +61,7 @@ int GX_CALL create(const GxConfig*c,void**out) noexcept {
         p->xr.chainDataDir=directory;{HMODULE self=nullptr;wchar_t module[MAX_PATH]={};
             if(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,reinterpret_cast<LPCWSTR>(&create),&self)&&
                GetModuleFileNameW(self,module,MAX_PATH)<MAX_PATH){std::wstring m(module);p->xr.chainBridgeDir=m.substr(0,m.find_last_of(L"/\\"));}}
-        p->xr.perf147.init(false,p->xr.log); // build148: perf telemetry OFF (user closed the performance section)
+        p->xr.perf147.init(false,p->xr.log); // build148: performance telemetry disabled
         if(!p->xr.compact_logging)p->xr.first_image=[p,directory](ID3D11Texture2D*t,unsigned e){native_xr::save_first_image(p->xr,t,e,directory);};
         return guarded(p,[&](Bridge&v){v.xr.initialize(static_cast<ID3D11Device*>(c->d3d_device),c->width,c->height,c->loader_path,&preopened);});
     }catch(const std::exception&e){error_text=e.what();return 1;}catch(...){error_text="CREATE_EXCEPTION";return 1;}
@@ -113,9 +113,6 @@ extern "C" int GX_CALL GTAVXR_SetMenuPanel(void*h) noexcept {
     bool accepted=false;
     const int result=guarded(h,[&](Bridge&b){accepted=b.xr.set_menu_panel();});
     return result?result:(accepted?0:1);
-}
-extern "C" int GX_CALL GTAVXR_SetMenuAppearance(void*h,const menyoo_vr::Appearance*state) noexcept {
-    return guarded(h,[&](Bridge&b){native_xr::demand(state,"MENU_APPEARANCE_POINTER");b.xr.set_menu_appearance(*state);});
 }
 extern "C" int GX_CALL GTAVXR_SetOverlay(void*h,const GxOverlay*state) noexcept {
     return guarded(h,[&](Bridge&b){native_xr::demand(state,"OVERLAY_POINTER");b.xr.set_overlay(*state);});

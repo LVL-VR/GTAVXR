@@ -2,13 +2,13 @@
 #include "appearance.h"
 #include <string>
 #include <string.h>
+#include <vector>
+#include <algorithm>
 namespace menyoo_vr {
 struct Translation {const char*english;const char*spanish;const char*portuguese;};
 // Shared catalogue, AFTER semantic scope filtering. Native model/weapon names
 // remain native content; they must not be mistaken for option identifiers.
 static const Translation MenuTranslations[]={
- {"Previous Trainer Options", "Opciones del Trainer anterior", "Op\303\247\303\265es do Trainer anterior"},
- {"Temporary access to the original VR Trainer while its replacements are completed.", "Acceso temporal al Trainer VR original mientras se completan sus reemplazos.", "Acesso tempor\303\241rio ao Trainer VR original enquanto seus substitutos s\303\243o conclu\303\255dos."},
  {"Cheat Menu", "Cheat Menu", "Cheat Menu"},{"Game Menu", "Men\303\272 del juego", "Menu do jogo"},{"Character Menu", "Men\303\272 de personaje", "Menu do personagem"},
  {"Return to Game", "Volver al juego", "Voltar ao jogo"},{"Recenter", "Recentrar", "Recentralizar"},{"Settings", "Ajustes", "Ajustes"},
  {"Calibration", "Calibraci\303\263n", "Calibra\303\247\303\243o"},{"Hands", "Manos", "M\303\243os"},{"Weapons", "Armas", "Armas"},{"Vehicles", "Veh\303\255culos", "Ve\303\255culos"},
@@ -19,16 +19,14 @@ static const Translation MenuTranslations[]={
  {"Bodyguard Options", "Opciones de guardaespaldas", "Op\303\247\303\265es de guarda-costas"},{"Bodyguards", "Guardaespaldas", "Guarda-costas"},
  {"Basic Stats", "Estad\303\255sticas b\303\241sicas", "Estat\303\255sticas b\303\241sicas"},{"Total Cash", "Dinero total", "Dinheiro total"},{"Max All Stats (SP)", "Maximizar todas las estad\303\255sticas (Historia)", "Estat\303\255sticas no m\303\241ximo (SP)"},
  {"Model Changer", "Cambiar modelo", "Trocar modelo"},{"Wardrobe", "Vestuario", "Guarda-roupa"},{"Cloning Options", "Opciones de clonaci\303\263n", "Op\303\247\303\265es de clonagem"},
- {"Language", "Idioma", "Idioma"},{"Theme", "Tema", "Tema"},{"Themes", "Temas", "Temas"},{"Colour Selector", "Selector de colores", "Seletor de cor"},
- {"Colours", "Colores", "Cores"},{"Menu Appearance", "Apariencia del men\303\272", "Apar\303\252ncia do menu"},{"Reset Appearance", "Restablecer apariencia", "Redefinir apar\303\252ncia"},
- {"Reset Colour", "Restablecer color", "Redefinir cor"},{"Reset Toggles", "Restablecer interruptores", "Redefinir op\303\247\303\265es"},
+ {"Language", "Idioma", "Idioma"},
+ {"Colours", "Colores", "Cores"},
+ {"Reset Toggles", "Restablecer interruptores", "Redefinir op\303\247\303\265es"},
  {"Reset All Cheats", "Restablecer todos los trucos", "Redefinir todas as trapa\303\247as"},
  {"Disables ongoing toggle effects. Does not undo cash, stats, spawns or progress.", "Desactiva los efectos continuos. No revierte dinero, estad\303\255sticas, entidades creadas ni progreso.", "Desativa os efeitos cont\303\255nuos das op\303\247\303\265es. N\303\243o desfaz dinheiro, estat\303\255sticas, itens gerados nem progresso."},
  {"Also restores reversible values changed by Cheat Menu. Other owners' changes are preserved.", "Tambi\303\251n restaura valores reversibles modificados por Cheat Menu. Conserva cambios de otros sistemas.", "Tamb\303\251m restaura valores revers\303\255veis alterados pelo Cheat Menu. Altera\303\247\303\265es feitas por outros s\303\243o preservadas."},
- {"Black & Green", "Negro y verde", "Preto e verde"},{"Black & Teal", "Negro y turquesa", "Preto e turquesa"},{"Black & Red", "Negro y rojo", "Preto e vermelho"},
- {"Black & White", "Negro y blanco", "Preto e branco"},{"Black & Yellow", "Negro y amarillo", "Preto e amarelo"},{"White & Green", "Blanco y verde", "Branco e verde"},
- {"White & Teal", "Blanco y turquesa", "Branco e turquesa"},{"White & Red", "Blanco y rojo", "Branco e vermelho"},{"White & Black", "Blanco y negro", "Branco e preto"},
- {"White & Yellow", "Blanco y amarillo", "Branco e amarelo"},{"Halloween", "Halloween", "Halloween"},{"Elegant Purple", "Morado elegante", "Roxo elegante"},
+
+{"Halloween", "Halloween", "Halloween"},{"Elegant Purple", "Morado elegante", "Roxo elegante"},
  {"Header", "Cabecera", "Cabe\303\247alho"},{"Background", "Fondo", "Fundo"},{"Title Text", "Texto del t\303\255tulo", "Texto do t\303\255tulo"},
  {"Option Text", "Texto de opciones", "Texto da op\303\247\303\243o"},{"Selected Text", "Texto seleccionado", "Texto selecionado"},{"Selection", "Selecci\303\263n", "Sele\303\247\303\243o"},
  {"Help Text", "Texto de ayuda", "Texto de ajuda"},{"Separator Text", "Texto de separadores", "Texto do separador"},{"Option Counter", "Contador de opciones", "Contador de op\303\247\303\265es"},
@@ -99,6 +97,67 @@ static const Translation MenuTranslations[]={
  {"Freezes the in-game time.", "Detiene el avance del reloj del juego.", "Congela a hora do jogo."},
  {"World Speed", "Velocidad del mundo", "Velocidade do mundo"},
  {"Game speed. Below 1.0 is slow motion.", "Velocidad del juego. Por debajo de 1,0 se activa la c\303\241mara lenta.", "Velocidade do jogo. Abaixo de 1.0 \303\251 c\303\242mera lenta."},
+ {"Lowers the ride height (Tuners-style).", "Baja la altura del veh\303\255culo (estilo Tuners).", "Abaixa a altura do ve\303\255culo (estilo Tuners)."},
+ {"Headlight brightness multiplier.", "Multiplica el brillo de los faros.", "Multiplica o brilho dos far\303\263is."},
+ {"Multiplies engine power.", "Multiplica la potencia del motor.", "Multiplica a pot\303\252ncia do motor."},
+ {"Multiplies engine torque (acceleration pull).", "Multiplica el par del motor (empuje al acelerar).", "Multiplica o torque do motor (for\303\247a ao acelerar)."},
+ {"Maximum speed limit for this vehicle.", "Velocidad m\303\241xima de este veh\303\255culo.", "Velocidade m\303\241xima deste ve\303\255culo."},
+ {"How worn and faded the paint looks.", "Cu\303\241nto desgaste muestra la pintura.", "Quanto desgaste a pintura mostra."},
+ {"Colour combinations built into this model. Clears custom colours.", "Combinaciones de colores propias de este modelo. Quita los colores personalizados.", "Combina\303\247\303\265es de cores deste modelo. Remove as cores personalizadas."},
+ {"Cycles the neon colour.", "Recorre los colores del ne\303\263n.", "Alterna as cores do neon."},
+ {"Fading animation pattern for neons.", "Animaci\303\263n de atenuaci\303\263n de los neones.", "Anima\303\247\303\243o de esmaecimento dos neons."},
+ {"Flashing animation pattern for neons.", "Animaci\303\263n de parpadeo de los neones.", "Anima\303\247\303\243o de piscar dos neons."},
+ {"What pressing a door does: open/close, remove or fix.", "Qu\303\251 hace al pulsar una puerta: abrir/cerrar, quitar o reparar.", "O que acontece ao tocar numa porta: abrir/fechar, remover ou consertar."},
+ {"What pressing a window does: open, close, break, fix or remove.", "Qu\303\251 hace al pulsar una ventanilla: abrir, cerrar, romper, reparar o quitar.", "O que acontece ao tocar numa janela: abrir, fechar, quebrar, consertar ou remover."},
+ {"Hold left stick click to fire forward (look behind fires backwards).", "Mant\303\251n pulsado el stick izquierdo para disparar hacia delante (mirando atr\303\241s, dispara hacia atr\303\241s).", "Segure o anal\303\263gico esquerdo para atirar para a frente (olhando para tr\303\241s, atira para tr\303\241s)."},
+ {"Multiplier on top of the vehicle's normal acceleration.", "Multiplica la aceleraci\303\263n normal del veh\303\255culo.", "Multiplica a acelera\303\247\303\243o normal do ve\303\255culo."},
+ {"Multiplier on top of the vehicle's normal braking and reverse.", "Multiplica la frenada y la marcha atr\303\241s normales del veh\303\255culo.", "Multiplica a frenagem e a r\303\251 normais do ve\303\255culo."},
+ {"Multiplier on top of the vehicle's normal handling and traction.", "Multiplica el manejo y el agarre normales del veh\303\255culo.", "Multiplica a dirigibilidade e a tra\303\247\303\243o normais do ve\303\255culo."},
+ {"Brightness of the neon light.", "Brillo de la luz de ne\303\263n.", "Brilho da luz de neon."},
+ {"Auto Drive picks random destinations instead of the waypoint.", "La conducci\303\263n autom\303\241tica elige destinos al azar en vez del punto de ruta.", "A dire\303\247\303\243o autom\303\241tica escolhe destinos aleat\303\263rios em vez do marcador."},
+ {"Pushes nearby vehicles out of the way while driving.", "Aparta los veh\303\255culos cercanos mientras conduces.", "Afasta os ve\303\255culos pr\303\263ximos enquanto voc\303\252 dirige."},
+ {"Range of the push.", "Alcance del empuje.", "Alcance do empurr\303\243o."},
+ {"Aim at a ped with the Combat Pistol and shoot to take control of them.", "Apunta a una persona con la pistola de combate y dispara para tomar su control.", "Mire em uma pessoa com a pistola de combate e atire para control\303\241-la."},
+ {"Shoot with the Heavy Pistol to teleport where the bullet lands.", "Dispara con la pistola pesada para teletransportarte adonde llegue la bala.", "Atire com a pistola pesada para se teletransportar at\303\251 onde a bala cair."},
+ {"Shoot a dead ped with the Stun Gun to bring them back to life.", "Dispara a un cad\303\241ver con la pistola aturdidora para revivirlo.", "Atire em um corpo com a arma de choque para reviv\303\252-lo."},
+ {"Shoot anything with the SNS Pistol to delete it.", "Dispara a cualquier cosa con la pistola SNS para eliminarla.", "Atire em qualquer coisa com a pistola SNS para apag\303\241-la."},
+ {"Offroad", "Todoterreno", "Off-road"},
+ {"Services", "Servicios", "Servi\303\247os"},
+ {"Bicycles", "Bicicletas", "Bicicletas"},
+ {"Electric Blue", "Azul el\303\251ctrico", "Azul el\303\251trico"},
+ {"Mint Green", "Verde menta", "Verde-menta"},
+ {"Lime Green", "Verde lima", "Verde-lim\303\243o"},
+ {"Golden Shower", "Dorado", "Dourado"},
+ {"Pony Pink", "Rosa pony", "Rosa p\303\264nei"},
+ {"Hot Pink", "Rosa intenso", "Rosa-choque"},
+ {"Blacklight", "Luz negra", "Luz negra"},
+ {"Fireworks", "Fuegos artificiales", "Fogos de artif\303\255cio"},
+ {"Guns", "Ametralladoras", "Metralhadoras"},
+ {"Snowballs", "Bolas de nieve", "Bolas de neve"},
+ {"Balls", "Pelotas", "Bolas"},
+ {"Water Hydrants", "Chorros de agua", "Jatos de \303\241gua"},
+ {"Flame Leaks", "Llamaradas", "Labaredas"},
+ {"Green Laser", "L\303\241ser verde", "Laser verde"},
+ {"Red Laser", "L\303\241ser rojo", "Laser vermelho"},
+ {"Valkyrie Turrets", "Torretas de Valkyrie", "Torretas do Valkyrie"},
+ {"Flares", "Bengalas", "Sinalizadores"},
+ {"Heavy Snipers", "Rifles pesados", "Rifles pesados"},
+ {"Tazers", "Pistolas aturdidoras", "Armas de choque"},
+ {"Molotovs", "C\303\263cteles molotov", "Coquet\303\251is molotov"},
+ {"Melee", "Cuerpo a cuerpo", "Corpo a corpo"},
+ {"Pistols", "Pistolas", "Pistolas"},
+ {"Submachine Guns", "Subfusiles", "Submetralhadoras"},
+ {"Machine Guns", "Ametralladoras", "Metralhadoras"},
+ {"Assault Rifles", "Fusiles de asalto", "Fuzis de assalto"},
+ {"Shotguns", "Escopetas", "Escopetas"},
+ {"Sniper Rifles", "Rifles de francotirador", "Rifles de precis\303\243o"},
+ {"Heavy Weapons", "Armas pesadas", "Armas pesadas"},
+ {"Throwable Weapons", "Armas arrojadizas", "Armas de arremesso"},
+ {"Extended Clip", "Cargador ampliado", "Pente estendido"},
+ {"Suppressor", "Silenciador", "Silenciador"},
+ {"Flashlight", "Linterna", "Lanterna"},
+ {"---Ready Colours---", "---Colores listos---", "---Cores prontas---"},
+ {"Rear Side", "Trasera", "Traseira"},
  {"---Presets---", "---Horas predefinidas---", "---Predefini\303\247\303\265es---"},
  {"Sunrise (06:00)", "Amanecer (06:00)", "Alvorecer (06:00)"},{"Noon (12:00)", "Mediod\303\255a (12:00)", "Meio-dia (12:00)"},
  {"Sunset (19:00)", "Atardecer (19:00)", "P\303\264r do sol (19:00)"},{"Night (23:00)", "Noche (23:00)", "Noite (23:00)"},
@@ -116,7 +175,7 @@ static const Translation MenuTranslations[]={
  {"Set Variation", "Elegir variante", "Definir varia\303\247\303\243o"},{"Type", "Tipo", "Tipo"},{"Texture", "Textura", "Textura"},
  {"Head [head]", "Cabeza [head]", "Cabe\303\247a [head]"},{"Beard/Mask [berd]", "Barba/m\303\241scara [berd]", "Barba/M\303\241scara [berd]"},{"Hair [hair]", "Pelo [hair]", "Cabelo [hair]"},
  {"Torso [uppr]", "Torso [uppr]", "Torso [uppr]"},{"Legs [lowr]", "Piernas [lowr]", "Pernas [lowr]"},{"Hands/Back [hand]", "Manos/espalda [hand]", "M\303\243os/Costas [hand]"},
- {"Shoes [feet]", "Calzado [feet]", "Sapatos [feet]"},{"Teeth/Scarf/Necklace/Bracelets [teef]", "Dientes/bufanda/collar/pulseras [teef]", "Dentes/Cachecol/Colar/Pulseiras [teef]"},
+ {"Shoes [feet]", "Calzado [feet]", "Sapatos [feet]"},{"Teeth/Scarf/Jewellery [teef]", "Dientes/bufanda/joyas [teef]", "Dentes/Cachecol/Joias [teef]"},
  {"Accessory/Tops [accs]", "Accesorio/prenda [accs]", "Acess\303\263rio/Blusas [accs]"},{"Task/Armour [task]", "Equipo/armadura [task]", "Tarefa/Colete [task]"},
  {"Emblem [decl]", "Emblema [decl]", "Emblema [decl]"},{"Tops2 (Outer) [jbib]", "Prenda exterior [jbib]", "Blusas 2 (externas) [jbib]"},
  {"Hats [p_head]", "Sombreros [p_head]", "Chap\303\251us [p_head]"},{"Glasses [p_eyes]", "Gafas [p_eyes]", "\303\223culos [p_eyes]"},{"Ear Pieces [p_ears]", "Pendientes [p_ears]", "Fones de ouvido [p_ears]"},
@@ -472,7 +531,7 @@ static const Translation MenuTranslations[]={
  {"---Plate---", "---Matr\303\255cula---", "---Placa---"},
  {"Text", "Texto", "Texto"},
  {"Random", "Aleatorio", "Aleat\303\263rio"},
- {"MENYOO or the game's random plate text. Typing custom text is not available in VR.", "MENYOO o el texto aleatorio del juego. En VR no se puede escribir texto personalizado.", "Texto de placa do MENYOO ou aleat\303\263rio do jogo. Digitar texto personalizado n\303\243o est\303\241 dispon\303\255vel em VR."},
+{"GTAVXR or the game's random plate text. Typing custom text is not available in VR.", "GTAVXR o el texto aleatorio del juego. En VR no se puede escribir texto personalizado.", "Texto de placa do GTAVXR ou aleat\303\263rio do jogo. Digitar texto personalizado n\303\243o est\303\241 dispon\303\255vel em VR."},
  {"---Previews---", "---Vistas previas---", "---Pr\303\251vias---"},
  {"Enable Previews", "Activar vistas previas", "Ativar pr\303\251vias"},
  {"Shows a vehicle image while browsing.", "Muestra una imagen del veh\303\255culo mientras navegas.", "Mostra uma imagem do ve\303\255culo ao navegar."},
@@ -548,11 +607,22 @@ static const Translation MenuTranslations[]={
  {"Portuguese","Portugu\303\251s","Portugu\303\252s"}
 };
 inline unsigned translationCount(){return sizeof(MenuTranslations)/sizeof(MenuTranslations[0]);}
+// Every row of every page asks once per frame, so the catalogue is searched by halves.
+struct TranslationKey {const char*text;unsigned at;
+ bool operator<(const TranslationKey&other)const{const int order=strcmp(text,other.text);return order<0||(!order&&at<other.at);}};
+inline const std::vector<TranslationKey>&translationKeys(){
+ static std::vector<TranslationKey>keys;
+ if(keys.empty()){keys.reserve(translationCount()*2);
+  for(unsigned i=0;i<translationCount();++i){const TranslationKey e={MenuTranslations[i].english,i},s={MenuTranslations[i].spanish,i};keys.push_back(e);keys.push_back(s);}
+  std::sort(keys.begin(),keys.end());}
+ return keys;
+}
 inline std::string localized(const std::string&text,uint32_t language,bool*known=NULL){
- const std::string name=text=="Reset Toggles (Most Of Them)"?"Reset Toggles":text;
- for(unsigned i=0;i<translationCount();++i){const Translation&t=MenuTranslations[i];
-  if(name==t.english||name==t.spanish){if(known)*known=true;if(language==Portuguese)return t.portuguese?t.portuguese:t.english;return language==Spanish?t.spanish:t.english;}
- }
+ const char*const name=text=="Reset Toggles (Most Of Them)"?"Reset Toggles":text.c_str();
+ const std::vector<TranslationKey>&keys=translationKeys();const TranslationKey wanted={name,0};
+ const std::vector<TranslationKey>::const_iterator found=std::lower_bound(keys.begin(),keys.end(),wanted);
+ if(found!=keys.end()&&!strcmp(found->text,name)){const Translation&t=MenuTranslations[found->at];
+  if(known)*known=true;if(language==Portuguese)return t.portuguese?t.portuguese:t.english;return language==Spanish?t.spanish:t.english;}
  if(known)*known=false;return text;
 }
 }

@@ -1,5 +1,5 @@
 #pragma once
-// build167 item 3 (Visor V3, plan accepted 2026-10-27): small buttons on a wrist panel, poked with the other hand's finger.
+// build167 item 3 (wrist controls): small buttons on a wrist panel, poked with the other hand's finger.
  
 // phone. Slots / order are chosen in Settings > HUD > Botones de muneca; labels follow the VR menu language (ES / EN).
  

@@ -1,6 +1,6 @@
 # GTAVXR Suite development sources
 
-This public 1.1.0 build exercises the interface and synthetic installer fixtures.
+This public 1.1.1 build exercises the interface and synthetic installer fixtures.
 For the playable version, download [GTAVXR.exe](https://github.com/LVL-VR/GTAVXR/releases/latest).
 
 Use Windows x64, PowerShell 7, .NET Framework 4.x with WPF, Python 3.14 and a compatible

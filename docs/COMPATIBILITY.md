@@ -2,6 +2,10 @@
 
 GTAVXR uses **GTA V Legacy 1.0.3889.0** as its base. The Suite checks the files in your selected installation before applying the patch.
 
+## What was tested for 1.1.1
+
+Desktop tests covered interrupted updates with sample libraries and simulated controller input. Earlier 1.1.1 test builds received in-headset feedback on map streaming and snowballs. The final changes to steering, left-hand snowball placement, the weapon flashlight and mission results were checked on desktop. They still need confirmation in a headset.
+
 ## What was tested for 1.1.0
 
 The 1.1.0 headset test used Steam Legacy, Virtual Desktop with VDXR, native resolution and MVGA. It covered iFruit XR selection, touch and pointer interaction, the tutorial and hand stability. This session ended through **Force GTA to close**. It did not test DLSS or a complete campaign.

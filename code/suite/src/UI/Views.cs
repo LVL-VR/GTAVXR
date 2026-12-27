@@ -215,8 +215,6 @@ namespace GtavxrSuite {
         UIElement DevBox(){
             var c=new StackPanel();
             c.Children.Add(U.Label(L.S("dev.title"),Theme.Hazard));
-            bool busy=s.Lease!=null;
-            c.Children.Add(U.Row(8,U.Dot(busy?Theme.Sign:Theme.Go),U.Text(busy?L.F("dev.busy",s.Lease.agent=="claude"?"Claude":s.Lease.agent,s.Lease.purpose):L.S("dev.free"),15,Theme.Text)));
             var head=U.Col(4,U.Text(L.S("dev.import"),20,Theme.Text,true,FontWeights.SemiBold),U.Text(L.S("dev.import.hint"),13,Theme.Mist));head.Margin=new Thickness(0,16,0,8);c.Children.Add(head);
             List<string> rel;try{rel=s.Imp.ImportableReleases();}catch(Exception){rel=new List<string>();}
             var have=new HashSet<string>(s.Versions.Select(v=>v.source_name));

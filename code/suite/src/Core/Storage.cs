@@ -183,8 +183,8 @@ namespace GtavxrSuite {
             }
             AssertFile(dest,hash,bytes);
         }
-        // The operation must fit on the disk, leaving 1 GiB so Windows never runs completely out. (The project's 90 GiB
-        // floor is a rule for AI agents only, never for the Suite.)
+        // The operation must fit on the disk, leaving 1 GiB so Windows never runs completely out.
+        // This threshold applies to the destination volume.
         public const long Reserve=1L<<30;
         public static void Budget(string root,long needed) {
             if(needed<0)throw new ArgumentOutOfRangeException("needed");

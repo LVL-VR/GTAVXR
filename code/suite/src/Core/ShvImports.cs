@@ -5,15 +5,15 @@ using System.Text;
 using System.Collections.Generic;
 
 namespace GtavxrSuite {
-    // 2.4.4 (user 2026-11-04 "adelante con los .asi y los mods shvdn que llaman a scripthookv.dll"): mods made for the store
-    // ScriptHookV name its DLL inside their own files. GTAVXR's script host is GTAVXRHost.dll (user 2026-11-01: our host is not
-    // called ScriptHookV), so the Suite's copy of each mod file says GTAVXRHost.dll instead; the player's original is never
-    // touched. Two places hold the name:
+    // Adapt ScriptHookV references in the imported copy only. Keep the original file intact.
+    // The GTAVXR script host is named GTAVXRHost.dll. Check these locations:
+
+
     //  - a native .asi / .dll: its import and delay-import tables (and a bound-import entry, if any);
     //  - a .NET assembly (ScriptHookVDotNet scripts calling ScriptHookV.dll directly through DllImport): its ModuleRef rows.
     // The new name is shorter, so it is written in place and padded with zero bytes; nothing else moves. Only bytes are read:
     // nothing is loaded or run.
-    // 2.4.5 (user 2026-11-04 "si opcion a"): a third place, the name as a whole text the mod looks the DLL up with while it runs
+    // Mods may also look up the exact module name at runtime
     // (GetModuleHandle / LoadLibrary("ScriptHookV.dll")): a zero-terminated ASCII or UTF-16 string that is exactly
     // "ScriptHookV.dll" or "ScriptHookV" (any case), and in a .NET assembly a user string (ldstr) that is exactly one of them.
     // "ScriptHookV" inside a longer text (a message, a path) is left as it is and still counted in runtime_mentions.

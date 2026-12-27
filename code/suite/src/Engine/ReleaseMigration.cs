@@ -112,6 +112,13 @@ namespace GtavxrSuite {
             }
         }
 
+        // An imported archive also leaves "<id>.inspection.json" (what was found inside it) next to its record. It names no
+        // stored file. Everything else in the folder must still be a valid mod record.
+        IEnumerable<string> ModRecords() {
+            return Directory.EnumerateFiles(env.Dir("mods"),"*.json")
+                .Where(file=>!file.EndsWith(".inspection.json",StringComparison.OrdinalIgnoreCase));
+        }
+
         IEnumerable<Profile> Profiles() {
             foreach(string directory in Directory.EnumerateDirectories(env.Dir("profiles"))){
                 SafeFs.NoLinks(directory);
@@ -189,7 +196,7 @@ namespace GtavxrSuite {
 
         // An update that stopped half way, met by this installer BEFORE anything new is imported. This installer's own
         // journal (same release and bundle) is resumed by Prepare/Finish as before. A verified journal of an older release,
-        // or of another bundle of this release, for this same game folder and with no profile changed outside it, is set
+        // or of another bundle of this release, for this same game folder, is set
         // aside (moved to reports/, never deleted) so this installer plans again: its plan retires every release older
         // than its own, so it covers everything the interrupted one would have retired. A journal of a newer release or of
         // another game folder stops here with the exact step. Returns the path of the journal set aside, else null.
@@ -213,11 +220,6 @@ namespace GtavxrSuite {
                     ". Reconnect or select that folder, then select Update GTAVXR again.");
             if(new GameLayer(env).Pending||new PlaySession(env).Unfinished().Count!=0)
                 throw new InvalidOperationException("RECOVERY_REQUIRED");
-            foreach(var entry in journal.profiles){
-                var profile=library.Profile(entry.Key);
-                if(profile!=null&&profile.version!=entry.Value&&profile.version!=journal.target)
-                    throw new InvalidDataException("A profile changed during the unfinished update. Keep the library as it is and contact support: "+entry.Key);
-            }
             // 1.0.5 review: its Finish may already have deleted version records of releases it retires; the journal is then the
             // last record of their files. Those releases (and what it carried itself) are handed over durably BEFORE the
             // journal is set aside; releases whose records still exist are planned again from those records.
@@ -233,7 +235,16 @@ namespace GtavxrSuite {
 
         internal string SelectProfile(VersionManifest target,string selected) {
             var plan=Plan(target,selected);
-            return plan==null?null:plan.selected;
+            if(plan==null)return null;
+            // A resumed plan can name a profile that was deleted, or moved to another version, after it was written.
+            var retired=Obsolete(plan);
+            var usable=Profiles().Where(p=>p.version==target.id||retired.Contains(p.version)).ToList();
+            var chosen=usable.FirstOrDefault(p=>p.id==plan.selected)??usable.FirstOrDefault(p=>p.id==selected)??usable.FirstOrDefault();
+            return chosen==null?null:chosen.id;
+        }
+
+        static HashSet<string> Obsolete(Journal journal) {
+            return new HashSet<string>(Union(journal.retired,journal.carried).Select(v=>v.id).Concat(journal.profiles.Values),StringComparer.Ordinal);
         }
 
         // Publishes this installer's journal (or resumes its own), absorbing any handover first; the handover file goes only
@@ -280,16 +291,14 @@ namespace GtavxrSuite {
             var unfinished=new PlaySession(env).Unfinished();
             if(unfinished.Count!=0)throw new InvalidOperationException("RECOVERY_REQUIRED");
             var retiring=Union(journal.retired,journal.carried);
-            var obsolete=new HashSet<string>(retiring.Select(v=>v.id).Concat(journal.profiles.Values),StringComparer.Ordinal);
+            var obsolete=Obsolete(journal);
             if(obsolete.Any(id=>PublicVersion(id)==null||PublicVersion(id)>=PublicVersion(target.id)))
                 throw new InvalidDataException("Unexpected release in the migration journal.");
-            foreach(var entry in journal.profiles){
-                var profile=library.Profile(entry.Key);
-                if(profile==null||(profile.version!=entry.Value&&profile.version!=target.id))
-                    throw new InvalidDataException("Profile changed during the update: "+entry.Key);
-                if(profile.version==target.id)continue;
+            // The profiles as they are now, not as they were when the update began: the player may have deleted, changed or
+            // created one since. Every profile on a retired release moves; one on any other version is the player's choice.
+            foreach(var profile in Profiles().Where(p=>obsolete.Contains(p.version)).ToList()){
                 // Change only version, including in profiles with fields unknown to this release.
-                string file=SafeFs.Under(library.ProfileDir(entry.Key),"profile.json");
+                string file=SafeFs.Under(library.ProfileDir(profile.id),"profile.json");
                 var data=Json.Read<Dictionary<string,object>>(file);
                 data["version"]=target.id;
                 Json.Atomic(file,data);
@@ -300,7 +309,7 @@ namespace GtavxrSuite {
             var reachable=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var version in Versions().Where(v=>!obsolete.Contains(v.id)))
                 foreach(var hash in Hashes(version))reachable.Add(hash);
-            foreach(string file in Directory.EnumerateFiles(env.Dir("mods"),"*.json")){
+            foreach(string file in ModRecords()){
                 var mod=Json.Read<ModManifest>(file);
                 if(mod==null||mod.schema!="gtavxr-suite2-mod-v1"||mod.id!=Path.GetFileNameWithoutExtension(file))
                     throw new InvalidDataException("Invalid mod record: "+file);
@@ -349,7 +358,7 @@ namespace GtavxrSuite {
             string stored=new Blobs(env).PathOf(hash);
             if(!File.Exists(stored))return;
             if(Versions().Any(v=>Hashes(v).Contains(hash,StringComparer.OrdinalIgnoreCase)))return;
-            foreach(string file in Directory.EnumerateFiles(env.Dir("mods"),"*.json")){
+            foreach(string file in ModRecords()){
                 var mod=Json.Read<ModManifest>(file);
                 if(mod==null||mod.schema!="gtavxr-suite2-mod-v1")return;
                 var refs=Refs(mod.files).Concat(Refs(mod.script_files)).Concat(Refs(mod.asi_files)).Concat(Refs(new[]{mod.archive}));
